@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildUtf8BomCsv,
+  calculateGrade,
+  calculateWinGain,
+  difficultyFactor,
+  evaluatePrediction,
+  isChoiceAllowed,
+  multiplierM,
+  validateStudentInput,
+} from '../shared/rules.js';
+
+test('multiplierM follows v1.4 exact sequence', () => {
+  assert.equal(multiplierM(0), 1);
+  assert.equal(multiplierM(1), 1.5);
+  assert.equal(multiplierM(2), 2);
+  assert.equal(multiplierM(3), 3);
+  assert.equal(multiplierM(4), 5);
+  assert.equal(multiplierM(5), 10);
+  assert.equal(multiplierM(6), 15);
+  assert.equal(multiplierM(7), 20);
+  assert.equal(multiplierM(8), 25);
+});
+
+test('impossible predictions are disallowed', () => {
+  assert.equal(isChoiceAllowed(14, 'HIGH'), false);
+  assert.equal(isChoiceAllowed(14, 'LOW'), true);
+  assert.equal(isChoiceAllowed(2, 'LOW'), false);
+  assert.equal(isChoiceAllowed(2, 'HIGH'), true);
+  assert.equal(isChoiceAllowed(8, 'HIGH'), true);
+  assert.equal(isChoiceAllowed(8, 'LOW'), true);
+});
+
+test('difficultyFactor and calculateWinGain match v1.4 formulas', () => {
+  // r=8 HIGH: p = 6/12 = 0.5 -> d = 1.0, s=0->1: deltaM = 0.5 -> gain = 50
+  assert.equal(difficultyFactor(8, 'HIGH'), 1.0);
+  assert.equal(calculateWinGain(8, 'HIGH', 0), 50);
+
+  // r=2 HIGH: p = 12/12 = 1.0 -> 0.5/1.0 = 0.5 -> gain = round5(100*0.5*0.5) = 25
+  assert.equal(difficultyFactor(2, 'HIGH'), 0.5);
+  assert.equal(calculateWinGain(2, 'HIGH', 0), 25);
+
+  // r=13 (K) HIGH: p = 1/12 -> 0.5/(1/12)=6 clamped to 3.0 -> gain = 150
+  assert.equal(difficultyFactor(13, 'HIGH'), 3.0);
+  assert.equal(calculateWinGain(13, 'HIGH', 0), 150);
+
+  // r=7 HIGH: p = 7/12 -> 0.5/(7/12)=0.8571 -> round1 = 0.9 -> s=4->5 (deltaM=5): 100*5*0.9 = 450
+  assert.equal(difficultyFactor(7, 'HIGH'), 0.9);
+  assert.equal(calculateWinGain(7, 'HIGH', 4), 450);
+
+  // Black dice 6-streak jump from s=0 on r=8 HIGH: M(6)-M(0)=14 -> 1400
+  assert.equal(calculateWinGain(8, 'HIGH', 0, 6, false), 1400);
+  // With gold chip 2x: 2800
+  assert.equal(calculateWinGain(8, 'HIGH', 0, 6, true), 2800);
+});
+
+test('evaluatePrediction handles WIN, LOSE, and PUSH', () => {
+  assert.equal(evaluatePrediction(8, 8, 'HIGH'), 'PUSH');
+  assert.equal(evaluatePrediction(8, 8, 'LOW'), 'PUSH');
+  assert.equal(evaluatePrediction(8, 10, 'HIGH'), 'WIN');
+  assert.equal(evaluatePrediction(8, 5, 'HIGH'), 'LOSE');
+  assert.equal(evaluatePrediction(8, 5, 'LOW'), 'WIN');
+  assert.equal(evaluatePrediction(8, 12, 'LOW'), 'LOSE');
+});
+
+test('calculateGrade matches all 10 grade boundaries', () => {
+  const cases = [
+    [0, 1],
+    [1, 2],
+    [199, 2],
+    [200, 3],
+    [399, 3],
+    [400, 4],
+    [599, 4],
+    [600, 5],
+    [799, 5],
+    [800, 6],
+    [999, 6],
+    [1000, 7],
+    [1299, 7],
+    [1300, 8],
+    [1599, 8],
+    [1600, 9],
+    [1999, 9],
+    [2000, 10],
+    [5500, 10],
+  ];
+  for (const [score, expected] of cases) {
+    assert.equal(calculateGrade(score), expected, `score ${score} should be grade ${expected}`);
+  }
+});
+
+test('validateStudentInput formats display_name and rejects invalid characters', () => {
+  const ok = validateStudentInput({ grade: 1, classNo: 5, studentNo: 6, name: '  김은주  ' });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.studentId, '10506');
+  assert.equal(ok.displayName, '10506_김은주');
+
+  const okEn = validateStudentInput({ grade: 3, classNo: 20, studentNo: 40, name: 'Alice' });
+  assert.equal(okEn.ok, true);
+  assert.equal(okEn.displayName, '32040_Alice');
+
+  assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '홍길동!' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '홍😊' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '홍 12' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '가나다라마바사아자차카' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 4, classNo: 1, studentNo: 1, name: '홍길동' }).ok, false);
+});
+
+test('buildUtf8BomCsv prefixes BOM and neutralizes Excel formula injection', () => {
+  const csv = buildUtf8BomCsv(['이름', '메모'], [['=CMD()', '+1+1'], ['-bad', '@sum']]);
+  assert.equal(csv.startsWith('\uFEFF'), true);
+  assert.match(csv, /'=CMD\(\)/);
+  assert.match(csv, /'\+1\+1/);
+  assert.match(csv, /'-bad/);
+  assert.match(csv, /'@sum/);
+});

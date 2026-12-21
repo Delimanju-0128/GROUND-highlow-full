@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GROUND 하이로우 관리자 — CODRISM</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2313161b' stroke='%23e7bf65' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23e7bf65'%3EG%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <div id="admin-app" class="admin-app">
+    <!-- LOGIN SCREEN -->
+    <section id="view-login" class="login-screen">
+      <div class="login-card">
+        <div class="brand-chip">GROUND · CODRISM</div>
+        <h1 class="login-title">관리자 로그인</h1>
+        <p class="login-sub">운영자 비밀번호를 입력해 주세요. (12시간 세션 · 5회 실패 시 1분 잠금)</p>
+        <form id="login-form" class="login-form">
+          <input
+            id="login-password"
+            class="input-field"
+            type="password"
+            placeholder="관리자 비밀번호"
+            autocomplete="current-password"
+            required
+          />
+          <div id="login-error" class="error-banner hidden" role="alert"></div>
+          <button id="btn-login" class="btn-gold" type="submit">로그인</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- AUTHENTICATED SHELL -->
+    <section id="view-shell" class="admin-shell hidden">
+      <header class="top-header">
+        <div>
+          <h1 class="header-title">GROUND 하이로우 운영</h1>
+          <div id="sync-status" class="header-sub">자동 새로고침 ON</div>
+        </div>
+        <div class="header-actions">
+          <button id="btn-manual-refresh" class="btn-sm" type="button">새로고침</button>
+          <button id="btn-logout" class="btn-sm danger-outline" type="button">로그아웃</button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- TAB 1: 진행·지급 -->
+        <section id="tab-ops" class="tab-panel active">
+          <div class="section-card">
+            <div class="section-head">
+              <h2>실시간 진행 중</h2>
+              <span id="live-count" class="count-badge">0</span>
+            </div>
+            <div id="live-list" class="card-list"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <h2>중복 차단 요청 (1회 더 허용)</h2>
+              <span id="blocked-count" class="count-badge warn">0</span>
+            </div>
+            <div id="blocked-list" class="card-list"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <h2>지급 대기</h2>
+              <span id="pending-count" class="count-badge gold">0</span>
+            </div>
+            <div id="pending-list" class="card-list"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <h2>지급 완료</h2>
+              <span id="paid-count" class="count-badge">0</span>
+            </div>
+            <div id="paid-list" class="card-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: 기록 -->
+        <section id="tab-records" class="tab-panel">
+          <div class="section-card">
+            <div class="section-head">
+              <h2>전체 세션 기록</h2>
+              <button id="btn-export-csv" class="btn-sm gold" type="button">CSV 내보내기</button>
+            </div>
+            <div class="filter-bar">
+              <input id="rec-search" class="input-field compact" type="search" placeholder="학번 또는 이름 검색" />
+              <div class="filter-row-2">
+                <select id="rec-mode" class="input-field compact">
+                  <option value="ALL">전체 모드</option>
+                  <option value="MAIN">본게임</option>
+                  <option value="PRACTICE">연습</option>
+                </select>
+                <select id="rec-payout" class="input-field compact">
+                  <option value="ALL">전체 지급상태</option>
+                  <option value="PENDING">지급 대기</option>
+                  <option value="PAID">지급 완료</option>
+                  <option value="CANCELLED">지급 취소</option>
+                </select>
+              </div>
+            </div>
+            <div id="records-list" class="card-list"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <h2>관리자 작업 로그</h2>
+              <span id="logs-count" class="count-badge">0</span>
+            </div>
+            <div id="admin-logs-list" class="card-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: 설정 -->
+        <section id="tab-settings" class="tab-panel">
+          <form id="settings-form" class="settings-form">
+            <div class="section-card">
+              <div class="section-head">
+                <h2>등급별 지급 코인 (1~10등급)</h2>
+              </div>
+              <div id="grade-coins-grid" class="grade-coins-grid"></div>
+            </div>
+
+            <div class="section-card">
+              <div class="section-head">
+                <h2>등급 구간표 (읽기 전용)</h2>
+              </div>
+              <table class="readonly-table">
+                <thead>
+                  <tr><th>등급</th><th>점수 구간</th></tr>
+                </thead>
+                <tbody id="grade-bounds-body"></tbody>
+              </table>
+            </div>
+
+            <div class="section-card">
+              <div class="section-head">
+                <h2>입장 만료 및 학번 범위</h2>
+              </div>
+              <div class="form-grid">
+                <label class="field-item">
+                  <span>입장 만료 (분)</span>
+                  <input id="set-expiry" class="input-field compact" type="number" min="1" max="180" />
+                </label>
+                <div class="range-row">
+                  <label class="field-item">
+                    <span>학년 최소</span>
+                    <input id="set-grade-min" class="input-field compact" type="number" min="1" max="9" />
+                  </label>
+                  <label class="field-item">
+                    <span>학년 최대</span>
+                    <input id="set-grade-max" class="input-field compact" type="number" min="1" max="9" />
+                  </label>
+                </div>
+                <div class="range-row">
+                  <label class="field-item">
+                    <span>반 최소</span>
+                    <input id="set-class-min" class="input-field compact" type="number" min="1" max="99" />
+                  </label>
+                  <label class="field-item">
+                    <span>반 최대</span>
+                    <input id="set-class-max" class="input-field compact" type="number" min="1" max="99" />
+                  </label>
+                </div>
+                <div class="range-row">
+                  <label class="field-item">
+                    <span>번호 최소</span>
+                    <input id="set-num-min" class="input-field compact" type="number" min="1" max="99" />
+                  </label>
+                  <label class="field-item">
+                    <span>번호 최대</span>
+                    <input id="set-num-max" class="input-field compact" type="number" min="1" max="99" />
+                  </label>
+                </div>
+              </div>
+              <div id="settings-msg" class="info-banner hidden"></div>
+              <button class="btn-gold" type="submit">설정 저장</button>
+            </div>
+          </form>
+
+          <div class="section-card danger-card">
+            <div class="section-head">
+              <h2>데이터 초기화</h2>
+            </div>
+            <p class="danger-desc">
+              초기화 전 현재 기록이 자동으로 CSV 다운로드되며, 모든 입장·세션·지급·차단 기록이 삭제돼요.
+            </p>
+            <button id="btn-open-reset" class="btn-danger" type="button">전체 데이터 초기화</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- FIXED BOTTOM TABS (진행·지급 / 기록 / 설정 — NO code issuing tab!) -->
+      <nav class="bottom-tabs" aria-label="관리자 메뉴">
+        <button class="tab-btn active" data-tab="ops" type="button">
+          <span class="tab-icon">⚡</span>
+          <span>진행·지급</span>
+        </button>
+        <button class="tab-btn" data-tab="records" type="button">
+          <span class="tab-icon">📋</span>
+          <span>기록</span>
+        </button>
+        <button class="tab-btn" data-tab="settings" type="button">
+          <span class="tab-icon">⚙️</span>
+          <span>설정</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- UNDO TOAST -->
+    <div id="undo-toast" class="undo-toast hidden" role="status">
+      <span id="undo-text">지급 완료 처리했어요.</span>
+      <button id="btn-undo-payout" class="btn-undo" type="button">실행 취소</button>
+    </div>
+
+    <!-- MODAL (Session Detail / Cancel Reason / Reset Confirm) -->
+    <div id="admin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modal-title">상세</h3>
+          <button id="btn-modal-close" class="btn-close" type="button">✕</button>
+        </div>
+        <div id="modal-content" class="modal-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

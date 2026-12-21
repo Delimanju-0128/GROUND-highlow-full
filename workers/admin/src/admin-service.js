@@ -1,0 +1,643 @@
+import { ADMIN_AUTH_CONFIG, GRADE_BOUNDARIES } from '../../../shared/config.js';
+import { buildUtf8BomCsv } from '../../../shared/rules.js';
+import {
+  ensureAllowanceRow,
+  getRawSetting,
+  loadSettings,
+  recordAdminLog,
+  saveSetting,
+} from '../../../shared/db-helpers.js';
+
+const AUTH_STATE_KEY = '_admin_auth_state';
+
+function timingSafeEqualStr(a, b) {
+  const enc = new TextEncoder();
+  const ba = enc.encode(String(a ?? ''));
+  const bb = enc.encode(String(b ?? ''));
+  const maxLen = Math.max(ba.length, bb.length);
+  let diff = ba.length ^ bb.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (ba[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+function base64UrlEncode(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlDecode(str) {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  const binary = atob(padded);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+async function hmacSign(secret, data) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(data));
+  return base64UrlEncode(new Uint8Array(sig));
+}
+
+function getCookieSecret(env) {
+  return env.ADMIN_COOKIE_SECRET || `${env.ADMIN_PASSWORD || ''}:ground-highlow-admin-v14`;
+}
+
+export async function createSessionCookieToken(env, nowMs) {
+  const exp = nowMs + ADMIN_AUTH_CONFIG.sessionTtlSeconds * 1000;
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(12));
+  const payload = JSON.stringify({ exp, nonce: base64UrlEncode(nonceBytes) });
+  const encoded = base64UrlEncode(new TextEncoder().encode(payload));
+  const sig = await hmacSign(getCookieSecret(env), encoded);
+  return `${encoded}.${sig}`;
+}
+
+export async function verifySessionCookieToken(env, token, nowMs) {
+  if (!token || typeof token !== 'string' || !env.ADMIN_PASSWORD) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [encoded, sig] = parts;
+  const expected = await hmacSign(getCookieSecret(env), encoded);
+  if (!timingSafeEqualStr(sig, expected)) return false;
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(encoded)));
+    return typeof payload.exp === 'number' && payload.exp > nowMs;
+  } catch {
+    return false;
+  }
+}
+
+export function parseCookieHeader(cookieHeader, name) {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k === name) return decodeURIComponent(v);
+  }
+  return null;
+}
+
+function estimateRemainingMs(sessionRow, nowMs) {
+  try {
+    const state = JSON.parse(sessionRow.state_json);
+    const clock = state.clock;
+    if (!clock) return 0;
+    if (sessionRow.status === 'READY') return Math.max(0, Math.round(clock.remainingMs));
+    if (sessionRow.status === 'FINISHED') return 0;
+    let dt = Math.max(0, nowMs - clock.lastTickAt);
+    if (clock.cutscenePaused) {
+      if (nowMs <= clock.cutsceneMaxUntil) return Math.max(0, Math.round(clock.remainingMs));
+      dt = Math.max(0, nowMs - clock.cutsceneMaxUntil);
+    }
+    let freeze = clock.freezeMs || 0;
+    if (freeze > 0) {
+      const used = Math.min(freeze, dt);
+      dt -= used;
+    }
+    const rate = clock.inStore ? 0.5 : 1.0;
+    return Math.max(0, Math.round(clock.remainingMs - dt * rate));
+  } catch {
+    return 0;
+  }
+}
+
+export function createAdminService(db, env, deps = {}) {
+  const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
+
+  async function getAuthState() {
+    const raw = await getRawSetting(db, AUTH_STATE_KEY);
+    return {
+      failedCount: Number(raw?.failedCount) || 0,
+      lockedUntil: Number(raw?.lockedUntil) || 0,
+    };
+  }
+
+  async function setAuthState(state, nowMs) {
+    await saveSetting(db, AUTH_STATE_KEY, state, nowMs);
+  }
+
+  async function buildRecordsCsv() {
+    const rowsRes = await db
+      .prepare(
+        `SELECT s.id, s.mode, s.status, s.student_id, s.display_name, s.practice_index,
+                s.final_score, s.grade_level, s.max_streak, s.draw_count, s.tickets,
+                s.started_at, s.ended_at, s.created_at,
+                p.coins AS payout_coins, p.status AS payout_status,
+                p.paid_at, p.cancelled_at, p.cancel_reason
+         FROM sessions s
+         LEFT JOIN payouts p ON p.session_id = s.id
+         ORDER BY s.created_at DESC`
+      )
+      .all();
+
+    const headers = [
+      '세션ID',
+      '모드',
+      '상태',
+      '학번',
+      '표시이름',
+      '연습회차',
+      '최종점수',
+      '등급',
+      '최대연승',
+      '드로우수',
+      '티켓',
+      '지급코인',
+      '지급상태',
+      '지급시각',
+      '취소사유',
+      '생성시각',
+    ];
+
+    const formatTs = (ms) => (ms ? new Date(ms).toISOString() : '');
+
+    const rows = (rowsRes.results || []).map((r) => [
+      r.id,
+      r.mode === 'MAIN' ? '본게임' : '연습',
+      r.status,
+      r.student_id,
+      r.display_name,
+      r.practice_index ?? '',
+      r.final_score,
+      `${r.grade_level}등급`,
+      r.max_streak,
+      r.draw_count,
+      r.tickets,
+      r.payout_coins ?? '',
+      r.payout_status ?? '',
+      formatTs(r.paid_at),
+      r.cancel_reason ?? '',
+      formatTs(r.created_at),
+    ]);
+
+    return buildUtf8BomCsv(headers, rows);
+  }
+
+  return {
+    async authStatus(request) {
+      const nowMs = now();
+      const token = parseCookieHeader(request.headers.get('cookie'), ADMIN_AUTH_CONFIG.cookieName);
+      const authenticated = await verifySessionCookieToken(env, token, nowMs);
+      const authState = await getAuthState();
+      const remainingLockMs = Math.max(0, authState.lockedUntil - nowMs);
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          authenticated,
+          configured: Boolean(env.ADMIN_PASSWORD),
+          locked: remainingLockMs > 0,
+          remainingLockMs,
+          failedCount: authState.failedCount,
+        },
+      };
+    },
+
+    async login(password, isHttps = false) {
+      const nowMs = now();
+      if (!env.ADMIN_PASSWORD) {
+        return {
+          status: 503,
+          body: { ok: false, code: 'ADMIN_NOT_CONFIGURED', message: '관리자 비밀번호가 설정되지 않았습니다.' },
+        };
+      }
+
+      const authState = await getAuthState();
+      if (authState.lockedUntil > nowMs) {
+        const remainingSeconds = Math.ceil((authState.lockedUntil - nowMs) / 1000);
+        return {
+          status: 429,
+          body: {
+            ok: false,
+            code: 'LOGIN_LOCKED',
+            message: `로그인 5회 실패로 잠겼어요. ${remainingSeconds}초 후 다시 시도해 주세요.`,
+            remainingLockMs: authState.lockedUntil - nowMs,
+          },
+        };
+      }
+
+      if (!timingSafeEqualStr(password, env.ADMIN_PASSWORD)) {
+        const nextFailed = authState.failedCount + 1;
+        let lockedUntil = 0;
+        let message = `비밀번호가 틀렸어요 (${nextFailed}/${ADMIN_AUTH_CONFIG.maxFailedAttempts}).`;
+        if (nextFailed >= ADMIN_AUTH_CONFIG.maxFailedAttempts) {
+          lockedUntil = nowMs + ADMIN_AUTH_CONFIG.lockDurationMs;
+          message = '로그인 5회 연속 실패로 1분간 잠겼어요.';
+        }
+        await setAuthState(
+          { failedCount: nextFailed >= ADMIN_AUTH_CONFIG.maxFailedAttempts ? 0 : nextFailed, lockedUntil },
+          nowMs
+        );
+        await recordAdminLog(db, 'LOGIN_FAILED', null, { attempt: nextFailed, locked: lockedUntil > 0 }, nowMs);
+        return {
+          status: lockedUntil > 0 ? 429 : 401,
+          body: {
+            ok: false,
+            code: lockedUntil > 0 ? 'LOGIN_LOCKED' : 'INVALID_PASSWORD',
+            message,
+            remainingLockMs: Math.max(0, lockedUntil - nowMs),
+          },
+        };
+      }
+
+      // Success
+      await setAuthState({ failedCount: 0, lockedUntil: 0 }, nowMs);
+      await recordAdminLog(db, 'LOGIN_SUCCESS', null, null, nowMs);
+
+      const token = await createSessionCookieToken(env, nowMs);
+      const securePart = isHttps ? '; Secure' : '';
+      const cookie = `${ADMIN_AUTH_CONFIG.cookieName}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${ADMIN_AUTH_CONFIG.sessionTtlSeconds}${securePart}`;
+
+      return {
+        status: 200,
+        headers: { 'set-cookie': cookie },
+        body: { ok: true, authenticated: true },
+      };
+    },
+
+    async logout(isHttps = false) {
+      const securePart = isHttps ? '; Secure' : '';
+      const cookie = `${ADMIN_AUTH_CONFIG.cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${securePart}`;
+      return {
+        status: 200,
+        headers: { 'set-cookie': cookie },
+        body: { ok: true },
+      };
+    },
+
+    async isAuthenticated(request) {
+      const nowMs = now();
+      const token = parseCookieHeader(request.headers.get('cookie'), ADMIN_AUTH_CONFIG.cookieName);
+      return verifySessionCookieToken(env, token, nowMs);
+    },
+
+    async getDashboard() {
+      const nowMs = now();
+      const liveRows = await db
+        .prepare(
+          `SELECT * FROM sessions
+           WHERE status IN ('READY', 'ACTIVE')
+           ORDER BY created_at DESC LIMIT 50`
+        )
+        .all();
+
+      const liveSessions = (liveRows.results || []).map((s) => ({
+        id: s.id,
+        studentId: s.student_id,
+        displayName: s.display_name,
+        mode: s.mode,
+        status: s.status,
+        practiceIndex: s.practice_index,
+        vault: s.vault,
+        pot: s.pot,
+        streak: s.streak,
+        tickets: s.tickets,
+        remainingMs: estimateRemainingMs(s, nowMs),
+        createdAt: s.created_at,
+      }));
+
+      const pendingRes = await db
+        .prepare(`SELECT * FROM payouts WHERE status = 'PENDING' ORDER BY created_at ASC`)
+        .all();
+
+      const paidRes = await db
+        .prepare(`SELECT * FROM payouts WHERE status = 'PAID' ORDER BY paid_at DESC LIMIT 100`)
+        .all();
+
+      const cancelledRes = await db
+        .prepare(`SELECT * FROM payouts WHERE status = 'CANCELLED' ORDER BY cancelled_at DESC LIMIT 50`)
+        .all();
+
+      const blockedRes = await db
+        .prepare(`SELECT * FROM blocked_attempts WHERE resolved = 0 ORDER BY created_at DESC LIMIT 100`)
+        .all();
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          serverNow: nowMs,
+          liveSessions,
+          pendingPayouts: pendingRes.results || [],
+          paidPayouts: paidRes.results || [],
+          cancelledPayouts: cancelledRes.results || [],
+          blockedAttempts: blockedRes.results || [],
+        },
+      };
+    },
+
+    async markPayoutPaid(payoutId) {
+      const nowMs = now();
+      const payout = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
+      if (!payout) {
+        return { status: 404, body: { ok: false, message: '지급 항목을 찾을 수 없어요.' } };
+      }
+      if (payout.status !== 'PENDING') {
+        return { status: 400, body: { ok: false, message: '대기 상태인 항목만 지급할 수 있어요.' } };
+      }
+      await db
+        .prepare(`UPDATE payouts SET status = 'PAID', paid_at = ?, updated_at = ? WHERE id = ?`)
+        .bind(nowMs, nowMs, payoutId)
+        .run();
+
+      await recordAdminLog(
+        db,
+        'PAYOUT_PAID',
+        payoutId,
+        { display_name: payout.display_name, coins: payout.coins, grade_level: payout.grade_level },
+        nowMs
+      );
+      const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
+      return { status: 200, body: { ok: true, payout: updated } };
+    },
+
+    async undoPayoutPaid(payoutId) {
+      const nowMs = now();
+      const payout = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
+      if (!payout) {
+        return { status: 404, body: { ok: false, message: '지급 항목을 찾을 수 없어요.' } };
+      }
+      if (payout.status !== 'PAID') {
+        return { status: 400, body: { ok: false, message: '지급 완료 항목만 되돌릴 수 있어요.' } };
+      }
+      await db
+        .prepare(`UPDATE payouts SET status = 'PENDING', paid_at = NULL, updated_at = ? WHERE id = ?`)
+        .bind(nowMs, payoutId)
+        .run();
+
+      await recordAdminLog(
+        db,
+        'PAYOUT_UNDO',
+        payoutId,
+        { display_name: payout.display_name },
+        nowMs
+      );
+      const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
+      return { status: 200, body: { ok: true, payout: updated } };
+    },
+
+    async cancelPayout(payoutId, reason) {
+      const nowMs = now();
+      const trimmed = typeof reason === 'string' ? reason.trim() : '';
+      if (!trimmed) {
+        return { status: 400, body: { ok: false, code: 'REASON_REQUIRED', message: '지급 취소 사유를 반드시 입력해 주세요.' } };
+      }
+      const payout = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
+      if (!payout) {
+        return { status: 404, body: { ok: false, message: '지급 항목을 찾을 수 없어요.' } };
+      }
+      if (payout.status === 'CANCELLED') {
+        return { status: 400, body: { ok: false, message: '이미 취소된 항목이에요.' } };
+      }
+
+      await db
+        .prepare(
+          `UPDATE payouts SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = ?, updated_at = ? WHERE id = ?`
+        )
+        .bind(nowMs, trimmed, nowMs, payoutId)
+        .run();
+
+      await recordAdminLog(
+        db,
+        'PAYOUT_CANCEL',
+        payoutId,
+        { display_name: payout.display_name, reason: trimmed },
+        nowMs
+      );
+      const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
+      return { status: 200, body: { ok: true, payout: updated } };
+    },
+
+    async allowExtraPlay(studentId) {
+      const nowMs = now();
+      if (!studentId) {
+        return { status: 400, body: { ok: false, message: '학번이 필요합니다.' } };
+      }
+      await ensureAllowanceRow(db, studentId, nowMs);
+      await db
+        .prepare(`UPDATE allowances SET extra_plays = extra_plays + 1, updated_at = ? WHERE student_id = ?`)
+        .bind(nowMs, studentId)
+        .run();
+      await db
+        .prepare(`UPDATE blocked_attempts SET resolved = 1, resolved_at = ? WHERE student_id = ? AND resolved = 0`)
+        .bind(nowMs, studentId)
+        .run();
+
+      const updated = await db.prepare('SELECT * FROM allowances WHERE student_id = ?').bind(studentId).first();
+      await recordAdminLog(
+        db,
+        'ALLOW_EXTRA_PLAY',
+        studentId,
+        { extra_plays: updated.extra_plays, main_plays_used: updated.main_plays_used },
+        nowMs
+      );
+      return { status: 200, body: { ok: true, allowance: updated } };
+    },
+
+    async getRecords({ q = '', mode = 'ALL', payoutStatus = 'ALL' } = {}) {
+      const conditions = [];
+      const params = [];
+
+      if (q && q.trim()) {
+        conditions.push('(s.student_id LIKE ? OR s.display_name LIKE ?)');
+        const like = `%${q.trim()}%`;
+        params.push(like, like);
+      }
+      if (mode === 'MAIN' || mode === 'PRACTICE') {
+        conditions.push('s.mode = ?');
+        params.push(mode);
+      }
+      if (payoutStatus === 'PENDING' || payoutStatus === 'PAID' || payoutStatus === 'CANCELLED') {
+        conditions.push('p.status = ?');
+        params.push(payoutStatus);
+      }
+
+      const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      const sessionsRes = await db
+        .prepare(
+          `SELECT s.id, s.student_id, s.display_name, s.mode, s.status, s.practice_index,
+                  s.vault, s.pot, s.max_streak, s.final_score, s.grade_level, s.draw_count, s.tickets,
+                  s.started_at, s.ended_at, s.created_at,
+                  p.id AS payout_id, p.coins AS payout_coins, p.status AS payout_status,
+                  p.paid_at, p.cancel_reason
+           FROM sessions s
+           LEFT JOIN payouts p ON p.session_id = s.id
+           ${whereSql}
+           ORDER BY s.created_at DESC
+           LIMIT 300`
+        )
+        .bind(...params)
+        .all();
+
+      const logsRes = await db
+        .prepare(`SELECT * FROM admin_log ORDER BY created_at DESC LIMIT 100`)
+        .all();
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          sessions: sessionsRes.results || [],
+          adminLogs: logsRes.results || [],
+        },
+      };
+    },
+
+    async getSessionDetail(sessionId) {
+      const session = await db
+        .prepare(
+          `SELECT s.*, p.id AS payout_id, p.coins AS payout_coins, p.status AS payout_status,
+                  p.paid_at, p.cancelled_at, p.cancel_reason
+           FROM sessions s
+           LEFT JOIN payouts p ON p.session_id = s.id
+           WHERE s.id = ?`
+        )
+        .bind(sessionId)
+        .first();
+
+      if (!session) {
+        return { status: 404, body: { ok: false, message: '세션을 찾을 수 없어요.' } };
+      }
+
+      const movesRes = await db
+        .prepare(`SELECT * FROM moves WHERE session_id = ? ORDER BY id ASC`)
+        .bind(sessionId)
+        .all();
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          session: {
+            ...session,
+            state: JSON.parse(session.state_json),
+          },
+          moves: (movesRes.results || []).map((m) => ({
+            ...m,
+            details: m.details_json ? JSON.parse(m.details_json) : null,
+          })),
+        },
+      };
+    },
+
+    async exportCsv() {
+      const csv = await buildRecordsCsv();
+      return {
+        status: 200,
+        csv,
+        filename: `ground-highlow-records-${new Date(now()).toISOString().slice(0, 10)}.csv`,
+      };
+    },
+
+    async getSettings() {
+      const settings = await loadSettings(db);
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          settings,
+          gradeBoundaries: GRADE_BOUNDARIES,
+        },
+      };
+    },
+
+    async updateSettings(patch = {}) {
+      const nowMs = now();
+      const current = await loadSettings(db);
+      const next = {
+        ...current,
+        grade_coins: { ...current.grade_coins },
+      };
+
+      if (patch.entry_expiry_minutes !== undefined) {
+        const mins = Number(patch.entry_expiry_minutes);
+        if (!Number.isInteger(mins) || mins < 1 || mins > 180) {
+          return { status: 400, body: { ok: false, message: '만료 시간은 1~180분 사이 정수여야 해요.' } };
+        }
+        next.entry_expiry_minutes = mins;
+      }
+
+      const rangeKeys = ['grade_min', 'grade_max', 'class_min', 'class_max', 'number_min', 'number_max'];
+      for (const k of rangeKeys) {
+        if (patch[k] !== undefined) {
+          const v = Number(patch[k]);
+          if (!Number.isInteger(v) || v < 1 || v > 99) {
+            return { status: 400, body: { ok: false, message: `${k} 값이 올바르지 않아요.` } };
+          }
+          next[k] = v;
+        }
+      }
+      if (next.grade_min > next.grade_max || next.class_min > next.class_max || next.number_min > next.number_max) {
+        return { status: 400, body: { ok: false, message: '최소값이 최대값보다 클 수 없어요.' } };
+      }
+
+      if (patch.grade_coins && typeof patch.grade_coins === 'object') {
+        for (let g = 1; g <= 10; g++) {
+          if (patch.grade_coins[g] !== undefined) {
+            const c = Number(patch.grade_coins[g]);
+            if (!Number.isInteger(c) || c < 0 || c > 1000) {
+              return { status: 400, body: { ok: false, message: `${g}등급 코인 수가 올바르지 않아요.` } };
+            }
+            next.grade_coins[g] = c;
+          }
+        }
+      }
+
+      for (const [k, v] of Object.entries(next)) {
+        await saveSetting(db, k, v, nowMs);
+      }
+
+      await recordAdminLog(db, 'SETTINGS_UPDATE', null, next, nowMs);
+      return {
+        status: 200,
+        body: { ok: true, settings: next, gradeBoundaries: GRADE_BOUNDARIES },
+      };
+    },
+
+    async resetAllData(password) {
+      const nowMs = now();
+      if (!env.ADMIN_PASSWORD || !timingSafeEqualStr(password, env.ADMIN_PASSWORD)) {
+        return {
+          status: 401,
+          body: { ok: false, code: 'INVALID_PASSWORD', message: '관리자 비밀번호가 일치하지 않아요.' },
+        };
+      }
+
+      // Generate backup CSV before clearing
+      const backupCsv = await buildRecordsCsv();
+      const filename = `ground-highlow-backup-${new Date(nowMs).toISOString().replace(/[:.]/g, '-')}.csv`;
+
+      await db.prepare('DELETE FROM moves').run();
+      await db.prepare('DELETE FROM payouts').run();
+      await db.prepare('DELETE FROM sessions').run();
+      await db.prepare('DELETE FROM entries').run();
+      await db.prepare('DELETE FROM allowances').run();
+      await db.prepare('DELETE FROM blocked_attempts').run();
+
+      await recordAdminLog(db, 'DATA_RESET', null, { backupFilename: filename }, nowMs);
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          message: '모든 운영 데이터가 초기화되었어요 (CSV 백업 포함).',
+          backupCsv,
+          filename,
+        },
+      };
+    },
+  };
+}

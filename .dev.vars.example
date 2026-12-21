@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local development (NEVER commit .dev.vars!)
+# Used ONLY by the Admin Worker (ground-highlow-admin). Player Worker never reads this.
+ADMIN_PASSWORD=change-me-local-dev-password
+ADMIN_COOKIE_SECRET=change-me-local-cookie-secret

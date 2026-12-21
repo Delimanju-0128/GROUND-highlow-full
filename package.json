@@ -1,0 +1,17 @@
+{
+  "name": "ground-highlow-v14",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "description": "GROUND 하이로우 v1.4 — CODRISM 동아리 부스 하이로우 카드 게임 (Player Worker + Admin Worker + D1/SQLite)",
+  "scripts": {
+    "db:init": "node local/init-db.js",
+    "dev": "node local/server.js",
+    "dev:player": "node local/server.js --only=player",
+    "dev:admin": "node local/server.js --only=admin",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

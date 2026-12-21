@@ -1,0 +1,14 @@
+name = "ground-highlow-admin"
+main = "src/index.js"
+compatibility_date = "2025-05-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ground-highlow-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Configure secret via `wrangler secret put ADMIN_PASSWORD` (NEVER hardcode here!)
