@@ -71,9 +71,34 @@ function createStaticAssetsBinding(publicDir) {
   };
 }
 
-async function nodeReqToWebRequest(req, port) {
+export function resolveRequestProtocol(headers = {}) {
+  const rawXfp = headers?.['x-forwarded-proto'];
+  const xfpStr = Array.isArray(rawXfp) ? rawXfp[0] : rawXfp;
+  if (typeof xfpStr === 'string') {
+    const firstProto = xfpStr.split(',')[0].trim().toLowerCase();
+    if (firstProto === 'https') return 'https';
+  }
+
+  const rawCf = headers?.['cf-visitor'];
+  const cfStr = Array.isArray(rawCf) ? rawCf[0] : rawCf;
+  if (typeof cfStr === 'string' && cfStr.trim()) {
+    try {
+      const parsed = JSON.parse(cfStr);
+      if (parsed && typeof parsed.scheme === 'string' && parsed.scheme.trim().toLowerCase() === 'https') {
+        return 'https';
+      }
+    } catch {
+      // Ignore malformed CF-Visitor JSON and fall back to http
+    }
+  }
+
+  return 'http';
+}
+
+export async function nodeReqToWebRequest(req, port) {
   const host = req.headers.host || `127.0.0.1:${port}`;
-  const url = `http://${host}${req.url}`;
+  const proto = resolveRequestProtocol(req.headers);
+  const url = `${proto}://${host}${req.url}`;
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
     if (Array.isArray(v)) {
@@ -115,7 +140,7 @@ async function writeWebResponseToNode(webRes, res) {
   res.end(buf);
 }
 
-function startWorkerHttpServer({ name, worker, env, port, host = '127.0.0.1' }) {
+export function startWorkerHttpServer({ name, worker, env, port, host = '127.0.0.1' }) {
   const server = http.createServer(async (req, res) => {
     try {
       const webReq = await nodeReqToWebRequest(req, port);
@@ -129,57 +154,71 @@ function startWorkerHttpServer({ name, worker, env, port, host = '127.0.0.1' }) 
   });
 
   server.listen(port, host, () => {
-    console.log(`[${name}] listening on http://${host}:${port}`);
+    const addr = server.address();
+    const boundPort = typeof addr === 'object' && addr ? addr.port : port;
+    console.log(`[${name}] listening on http://${host}:${boundPort}`);
   });
   return server;
 }
 
-const args = process.argv.slice(2);
-const onlyArg = args.find((a) => a.startsWith('--only='))?.split('=')[1] || 'all';
-
-const devVars = loadDevVars();
-const dbPath = process.env.DB_PATH || path.join(rootDir, 'data', 'ground-highlow.sqlite');
-const d1 = createSqliteD1(dbPath);
-applyMigrations(d1, path.join(rootDir, 'migrations'));
-
-const host = process.env.HOST || '127.0.0.1';
-const playerPort = Number(process.env.PLAYER_PORT || 8787);
-const adminPort = Number(process.env.ADMIN_PORT || 8788);
-
-if (onlyArg === 'all' || onlyArg === 'player') {
-  // Player Worker env strictly has NO ADMIN_PASSWORD!
-  const playerEnv = {
-    DB: d1,
-    ASSETS: createStaticAssetsBinding(path.join(rootDir, 'workers', 'player', 'public')),
-  };
-  startWorkerHttpServer({
-    name: 'ground-highlow (Player)',
-    worker: playerWorker,
-    env: playerEnv,
-    port: playerPort,
-    host,
-  });
+function isDirectCliRun() {
+  if (!process.argv[1]) return false;
+  const thisFile = fileURLToPath(import.meta.url);
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(thisFile);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(thisFile);
+  }
 }
 
-if (onlyArg === 'all' || onlyArg === 'admin') {
-  const adminPassword = process.env.ADMIN_PASSWORD || devVars.ADMIN_PASSWORD || '';
-  const adminCookieSecret = process.env.ADMIN_COOKIE_SECRET || devVars.ADMIN_COOKIE_SECRET || '';
-  if (!adminPassword) {
-    console.warn(
-      '[ground-highlow-admin] WARNING: ADMIN_PASSWORD is not set in env or .dev.vars. Admin login will reject until configured.'
-    );
+if (isDirectCliRun()) {
+  const args = process.argv.slice(2);
+  const onlyArg = args.find((a) => a.startsWith('--only='))?.split('=')[1] || 'all';
+
+  const devVars = loadDevVars();
+  const dbPath = process.env.DB_PATH || path.join(rootDir, 'data', 'ground-highlow.sqlite');
+  const d1 = createSqliteD1(dbPath);
+  applyMigrations(d1, path.join(rootDir, 'migrations'));
+
+  const host = process.env.HOST || '127.0.0.1';
+  const playerPort = Number(process.env.PLAYER_PORT || 8787);
+  const adminPort = Number(process.env.ADMIN_PORT || 8788);
+
+  if (onlyArg === 'all' || onlyArg === 'player') {
+    // Player Worker env strictly has NO ADMIN_PASSWORD!
+    const playerEnv = {
+      DB: d1,
+      ASSETS: createStaticAssetsBinding(path.join(rootDir, 'workers', 'player', 'public')),
+    };
+    startWorkerHttpServer({
+      name: 'ground-highlow (Player)',
+      worker: playerWorker,
+      env: playerEnv,
+      port: playerPort,
+      host,
+    });
   }
-  const adminEnv = {
-    DB: d1,
-    ADMIN_PASSWORD: adminPassword,
-    ADMIN_COOKIE_SECRET: adminCookieSecret,
-    ASSETS: createStaticAssetsBinding(path.join(rootDir, 'workers', 'admin', 'public')),
-  };
-  startWorkerHttpServer({
-    name: 'ground-highlow-admin (Admin)',
-    worker: adminWorker,
-    env: adminEnv,
-    port: adminPort,
-    host,
-  });
+
+  if (onlyArg === 'all' || onlyArg === 'admin') {
+    const adminPassword = process.env.ADMIN_PASSWORD || devVars.ADMIN_PASSWORD || '';
+    const adminCookieSecret = process.env.ADMIN_COOKIE_SECRET || devVars.ADMIN_COOKIE_SECRET || '';
+    if (!adminPassword) {
+      console.warn(
+        '[ground-highlow-admin] WARNING: ADMIN_PASSWORD is not set in env or .dev.vars. Admin login will reject until configured.'
+      );
+    }
+    const adminEnv = {
+      DB: d1,
+      ADMIN_PASSWORD: adminPassword,
+      ADMIN_COOKIE_SECRET: adminCookieSecret,
+      ASSETS: createStaticAssetsBinding(path.join(rootDir, 'workers', 'admin', 'public')),
+    };
+    startWorkerHttpServer({
+      name: 'ground-highlow-admin (Admin)',
+      worker: adminWorker,
+      env: adminEnv,
+      port: adminPort,
+      host,
+    });
+  }
 }
