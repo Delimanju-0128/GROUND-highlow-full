@@ -1011,8 +1011,9 @@ export function createGameService(db, deps = {}) {
         };
       }
 
-      // A phone presenting a DIFFERENT device token than the one this entry was issued to is refused.
-      if (presentedHash && entry.device_hash && presentedHash !== entry.device_hash) {
+      // K6: a device-bound entry starts ONLY with the token it was issued to. A missing token (stripped header,
+      // old client) is refused like a wrong one, so no running game can ever exist without a device binding.
+      if (entry.device_hash && presentedHash !== entry.device_hash) {
         return { status: 403, body: { ok: false, code: 'DEVICE_MISMATCH', message: IN_USE_MESSAGE } };
       }
 
@@ -1147,7 +1148,7 @@ export function createGameService(db, deps = {}) {
           nowMs,
           nowMs,
           // The session is bound to the phone that started it (resume needs this token).
-          presentedHash
+          presentedHash || entry.device_hash || null
         )
         .run();
 

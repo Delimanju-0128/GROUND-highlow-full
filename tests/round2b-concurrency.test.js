@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyMigrations, createSqliteD1 } from '../local/d1-sqlite-adapter.js';
 import { createGameService } from '../workers/player/src/game-service.js';
+import { withDeviceTokens } from './helpers/device-client.js';
 import { createAdminService } from '../workers/admin/src/admin-service.js';
 import { confirmCodeOf } from '../shared/rules.js';
 
@@ -19,12 +20,12 @@ function createHarness() {
   let cards = [];
   let items = [];
   let jokers = [];
-  const game = createGameService(db, {
+  const game = withDeviceTokens(createGameService(db, {
     now: () => nowMs,
     rng: () => (cards.length ? cards.shift() : rFloat(8)),
     itemRng: () => (items.length ? items.shift() : 0.5),
     jokerRng: () => (jokers.length ? jokers.shift() : 0.99),
-  });
+  }));
   const admin = createAdminService(db, { ADMIN_PASSWORD: 'test-only-pw' }, { now: () => nowMs });
   return {
     db,
@@ -39,6 +40,7 @@ function createHarness() {
     },
     async startMain({ studentNo = 1, tickets = 100, vault = 0, inventory = null } = {}) {
       const e = await this.enter(studentNo);
+      this.lastDeviceToken = e.body.deviceToken;
       const s = await game.startSession(e.body.entry.id, 'MAIN');
       const sid = s.body.session.id;
       await game.beginSession(sid);
@@ -128,8 +130,9 @@ test('Re-typing a student id during a live MAIN game returns 409 MAIN_IN_PROGRES
   assert.ok(!JSON.stringify(atk.body).includes(sid), 'must not leak the live session id');
   const dash = (await h.admin.getDashboard()).body;
   assert.ok(dash.blockedAttempts.some((b) => b.student_id === '10107' && b.reason === 'MAIN_IN_PROGRESS'));
-  // the original device still resumes via its own session id
-  const resumed = await h.game.resume({ sessionId: sid });
+  // the original device still resumes via its own session id + device token; the session id alone is not enough
+  assert.equal((await h.game.resume({ sessionId: sid })).body.state, 'IN_PROGRESS_ELSEWHERE');
+  const resumed = await h.game.resume({ sessionId: sid, deviceToken: h.lastDeviceToken });
   assert.equal(resumed.body.state, 'GAME');
 });
 

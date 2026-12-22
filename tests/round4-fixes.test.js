@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyMigrations, createSqliteD1 } from '../local/d1-sqlite-adapter.js';
 import { createGameService } from '../workers/player/src/game-service.js';
+import { withDeviceTokens } from './helpers/device-client.js';
 import { createAdminService } from '../workers/admin/src/admin-service.js';
 import { createPlayerWorker } from '../workers/player/src/index.js';
 
@@ -18,7 +19,7 @@ function createHarness() {
   applyMigrations(db, migrationsDir);
   let nowMs = 1_700_000_000_000;
   const deps = { now: () => nowMs, rng: () => rFloat(8), itemRng: () => 0.5, jokerRng: () => 0.99 };
-  const game = createGameService(db, deps);
+  const game = withDeviceTokens(createGameService(db, deps));
   const admin = createAdminService(db, { ADMIN_PASSWORD: 'test-only-pw' }, { now: () => nowMs });
   return {
     db,

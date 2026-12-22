@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyMigrations, createSqliteD1 } from '../local/d1-sqlite-adapter.js';
 import { createGameService } from '../workers/player/src/game-service.js';
+import { withDeviceTokens } from './helpers/device-client.js';
 import { createAdminService } from '../workers/admin/src/admin-service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,7 +19,7 @@ function setupTestEnv(initialNow = 1_700_000_000_000, rngQueue = []) {
     if (idx < rngQueue.length) return rngQueue[idx++];
     return 0.5; // middle rank 8
   };
-  const game = createGameService(db, { now: () => nowMs, rng, jokerRng: () => 0.0 });
+  const game = withDeviceTokens(createGameService(db, { now: () => nowMs, rng, jokerRng: () => 0.0 }));
   const admin = createAdminService(db, { ADMIN_PASSWORD: 'test-secret-password' }, { now: () => nowMs });
   return {
     db,

@@ -717,12 +717,14 @@ export function createAdminService(db, env, deps = {}) {
         .bind(sessionId)
         .all();
 
+      // K3: the device-binding hash is a player-side credential; staff never need it, so it never leaves the server.
+      const { device_hash: _deviceHash, ...publicSession } = session;
       return {
         status: 200,
         body: {
           ok: true,
           session: {
-            ...enrichGradeFields(session),
+            ...enrichGradeFields(publicSession),
             state: JSON.parse(session.state_json),
           },
           moves: (movesRes.results || []).map((m) => ({

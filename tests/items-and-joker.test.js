@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyMigrations, createSqliteD1 } from '../local/d1-sqlite-adapter.js';
 import { createGameService } from '../workers/player/src/game-service.js';
+import { withDeviceTokens } from './helpers/device-client.js';
 import { getCardBand } from '../shared/rules.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -19,12 +20,12 @@ function createHarness(initialRank = 8) {
   let itemQueue = [];
   let jokerQueue = [0.99]; // default: no joker unless explicitly set
 
-  const game = createGameService(db, {
+  const game = withDeviceTokens(createGameService(db, {
     now: () => nowMs,
     rng: () => (cardQueue.length > 0 ? cardQueue.shift() : rFloat(8)),
     itemRng: () => (itemQueue.length > 0 ? itemQueue.shift() : 0.5),
     jokerRng: () => (jokerQueue.length > 0 ? jokerQueue.shift() : 0.99),
-  });
+  }));
 
   return {
     db,

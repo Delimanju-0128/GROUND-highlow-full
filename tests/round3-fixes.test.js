@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyMigrations, createSqliteD1 } from '../local/d1-sqlite-adapter.js';
 import { createGameService } from '../workers/player/src/game-service.js';
+import { withDeviceTokens } from './helpers/device-client.js';
 import { createAdminService } from '../workers/admin/src/admin-service.js';
 import { confirmCodeOf, generateId } from '../shared/rules.js';
 
@@ -42,12 +43,12 @@ function createHarness({ beforeFinalize } = {}) {
     },
   });
   let nowMs = 1_700_000_000_000;
-  const game = createGameService(db, {
+  const game = withDeviceTokens(createGameService(db, {
     now: () => nowMs,
     rng: () => rFloat(8),
     itemRng: () => 0.5,
     jokerRng: () => 0.99,
-  });
+  }));
   const admin = createAdminService(raw, { ADMIN_PASSWORD: 'test-only-pw' }, { now: () => nowMs });
   return {
     db: raw,

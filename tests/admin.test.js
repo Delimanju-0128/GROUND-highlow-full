@@ -151,7 +151,11 @@ test('Admin payouts (LoL tier, coin count at pay moment, double-pay block, undo,
 
   const mainRes = await (
     await ctx.player.fetch(
-      new Request(`http://localhost:8787/api/entries/${entryRes.entry.id}/start-main`, { method: 'POST' }),
+      new Request(`http://localhost:8787/api/entries/${entryRes.entry.id}/start-main`, {
+        method: 'POST',
+        // the phone sends back its server-issued device token (K6)
+        headers: { 'x-device-token': entryRes.deviceToken },
+      }),
       ctx.playerEnv
     )
   ).json();
