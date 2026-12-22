@@ -1,5 +1,36 @@
 const $ = (id) => document.getElementById(id);
 
+const GRADE_TIERS = {
+  1: '아이언',
+  2: '브론즈',
+  3: '실버',
+  4: '골드',
+  5: '플래티넘',
+  6: '에메랄드',
+  7: '다이아몬드',
+  8: '마스터',
+  9: '그랜드마스터',
+  10: '챌린저',
+};
+
+function tierNameOf(grade) {
+  return GRADE_TIERS[Number(grade)] || GRADE_TIERS[1];
+}
+
+function gradeLabelOf(grade, existingLabel) {
+  if (existingLabel) return existingLabel;
+  const g = Number(grade) || 1;
+  return `${g}등급 · ${tierNameOf(g)}`;
+}
+
+function rankLabel(rank) {
+  if (rank === 11) return 'J';
+  if (rank === 12) return 'Q';
+  if (rank === 13) return 'K';
+  if (rank === 14) return 'A';
+  return rank ? String(rank) : '';
+}
+
 const state = {
   authenticated: false,
   activeTab: 'ops',
@@ -112,28 +143,49 @@ async function loadOpsTab() {
   if (!data.ok) return;
 
   $('sync-status').textContent = `자동 새로고침 ON · ${fmtTime(data.serverNow)}`;
+  if (data.entryCode) {
+    $('ops-entry-code').textContent = data.entryCode;
+  }
 
-  // Live sessions
+  // Live sessions + Waiting room guests
   const live = data.liveSessions || [];
-  $('live-count').textContent = String(live.length);
+  const waiting = data.waitingEntries || [];
+  $('live-count').textContent = String(live.length + waiting.length);
   const liveEl = $('live-list');
-  if (live.length === 0) {
-    liveEl.innerHTML = `<div class="empty-msg">현재 진행 중인 참가자가 없어요.</div>`;
+  if (live.length === 0 && waiting.length === 0) {
+    liveEl.innerHTML = `<div class="empty-msg">현재 진행 중이거나 대기 중인 참가자가 없어요.</div>`;
   } else {
-    liveEl.innerHTML = live
+    const liveHtml = live
       .map(
         (s) => `
       <div class="item-row">
         <div class="row-main">
           <div class="row-title">
-            <span class="pill ${s.mode === 'MAIN' ? 'main' : 'practice'}">${s.mode === 'MAIN' ? '본게임' : `연습 ${s.practiceIndex || ''}/5`}</span>
+            <span class="pill ${s.mode === 'MAIN' ? 'main' : 'practice'}">${s.mode === 'MAIN' ? '본게임 중' : `연습 중 (${s.practiceIndex || 1}/5)`}</span>
             ${escapeHtml(s.displayName)}
           </div>
-          <div class="row-meta">금고 ${fmtNum(s.vault)} · 팟 ${fmtNum(s.pot)} · 연승 ${s.streak} · 남은 ${Math.ceil(s.remainingMs / 1000)}초</div>
+          <div class="row-meta">금고 ${fmtNum(s.vault)} · 판돈 ${fmtNum(s.pot)} · 연승 ${s.streak} · 남은 ${Math.ceil(s.remainingMs / 1000)}초</div>
         </div>
       </div>`
       )
       .join('');
+
+    const waitingHtml = waiting
+      .map(
+        (w) => `
+      <div class="item-row">
+        <div class="row-main">
+          <div class="row-title">
+            <span class="pill waiting">대기실 (연습 ${w.practiceUsed}/${w.maxPractice})</span>
+            ${escapeHtml(w.displayName)}
+          </div>
+          <div class="row-meta">입장 ${fmtTime(w.createdAt)} · 만료 ${fmtTime(w.expiresAt)}</div>
+        </div>
+      </div>`
+      )
+      .join('');
+
+    liveEl.innerHTML = liveHtml + waitingHtml;
   }
 
   // Blocked attempts
@@ -171,15 +223,16 @@ async function loadOpsTab() {
   } else {
     pendingEl.innerHTML = '';
     for (const p of pending) {
+      const gLabel = gradeLabelOf(p.grade_level, p.grade_label);
       const row = document.createElement('div');
       row.className = 'item-row';
       row.innerHTML = `
         <div class="row-main">
           <div class="row-title">
             ${escapeHtml(p.display_name)}
-            <span class="pill pending">${p.grade_level}등급</span>
+            <span class="pill pending">${escapeHtml(gLabel)}</span>
           </div>
-          <div class="row-meta">점수 ${fmtNum(p.final_score)}점 · 코인 <strong>${p.coins}개</strong> · ${fmtTime(p.created_at)}</div>
+          <div class="row-meta">점수 ${fmtNum(p.final_score)}점 · 지급 코인 <strong>${p.coins}개</strong> · ${fmtTime(p.created_at)}</div>
         </div>
         <button class="btn-sm gold" type="button">지급</button>
       `;
@@ -203,13 +256,14 @@ async function loadOpsTab() {
   } else {
     paidEl.innerHTML = '';
     for (const p of paid) {
+      const gLabel = gradeLabelOf(p.grade_level, p.grade_label);
       const row = document.createElement('div');
       row.className = 'item-row';
       row.innerHTML = `
         <div class="row-main">
           <div class="row-title">
             ${escapeHtml(p.display_name)}
-            <span class="pill paid">${p.grade_level}등급 · ${p.coins}코인</span>
+            <span class="pill paid">${escapeHtml(gLabel)} · ${p.coins}코인</span>
           </div>
           <div class="row-meta">점수 ${fmtNum(p.final_score)}점 · 지급 ${fmtTime(p.paid_at)}</div>
         </div>
@@ -219,13 +273,36 @@ async function loadOpsTab() {
       paidEl.appendChild(row);
     }
   }
+
+  // Cancelled payouts
+  const cancelled = data.cancelledPayouts || [];
+  const cancelSec = $('cancelled-section');
+  $('cancelled-count').textContent = String(cancelled.length);
+  cancelSec.classList.toggle('hidden', cancelled.length === 0);
+  if (cancelled.length > 0) {
+    $('cancelled-list').innerHTML = cancelled
+      .map(
+        (c) => `
+      <div class="item-row">
+        <div class="row-main">
+          <div class="row-title">
+            ${escapeHtml(c.display_name)}
+            <span class="pill cancelled">${escapeHtml(gradeLabelOf(c.grade_level, c.grade_label))} · 취소</span>
+          </div>
+          <div class="row-meta">사유: ${escapeHtml(c.cancel_reason || '-')} · ${fmtTime(c.cancelled_at)}</div>
+        </div>
+      </div>`
+      )
+      .join('');
+  }
 }
 
 function openCancelPayoutModal(payout) {
+  const gLabel = gradeLabelOf(payout.grade_level, payout.grade_label);
   openModal(
     '지급 취소 (사유 필수)',
     `
-      <p style="margin-top:0">${escapeHtml(payout.display_name)} (${payout.grade_level}등급 / ${payout.coins}코인)의 지급을 취소할까요?</p>
+      <p style="margin-top:0">${escapeHtml(payout.display_name)} (${escapeHtml(gLabel)} / ${payout.coins}코인)의 지급을 취소할까요?</p>
       <input id="cancel-reason-input" class="input-field" type="text" placeholder="취소 사유를 반드시 입력해 주세요" />
       <div id="cancel-err" class="error-banner hidden" style="margin-top:8px"></div>
       <div style="display:flex;gap:8px;margin-top:14px">
@@ -272,22 +349,24 @@ async function loadRecordsTab() {
     recEl.innerHTML = `<div class="empty-msg">검색 결과가 없어요.</div>`;
   } else {
     recEl.innerHTML = '';
+    const statusMap = { PENDING: '지급 대기', PAID: '지급 완료', CANCELLED: '지급 취소' };
     for (const s of sessions) {
+      const gLabel = gradeLabelOf(s.grade_level, s.grade_label);
       const row = document.createElement('div');
       row.className = 'item-row clickable';
       const payBadge = s.payout_status
-        ? `<span class="pill ${s.payout_status.toLowerCase()}">${s.payout_status}</span>`
+        ? `<span class="pill ${s.payout_status.toLowerCase()}">${statusMap[s.payout_status] || s.payout_status}</span>`
         : '';
       row.innerHTML = `
         <div class="row-main">
           <div class="row-title">
-            <span class="pill ${s.mode === 'MAIN' ? 'main' : 'practice'}">${s.mode === 'MAIN' ? '본게임' : `연습 ${s.practice_index || ''}`}</span>
+            <span class="pill ${s.mode === 'MAIN' ? 'main' : 'practice'}">${s.mode === 'MAIN' ? '본게임' : `연습 ${s.practice_index || ''}/5`}</span>
             ${escapeHtml(s.display_name)}
             ${payBadge}
           </div>
-          <div class="row-meta">점수 ${fmtNum(s.final_score)}점 (${s.grade_level}등급) · 최대연승 ${s.max_streak} · 드로우 ${s.draw_count} · ${fmtTime(s.created_at)}</div>
+          <div class="row-meta">점수 ${fmtNum(s.final_score)}점 (<strong>${escapeHtml(gLabel)}</strong>) · 최대연승 ${s.max_streak} · 뽑기 ${s.draw_count} · ${fmtTime(s.created_at)}</div>
         </div>
-        <span style="color:var(--muted)">›</span>
+        <span style="color:var(--muted);font-size:18px">›</span>
       `;
       row.addEventListener('click', () => openSessionDetailModal(s.id));
       recEl.appendChild(row);
@@ -319,6 +398,7 @@ async function openSessionDetailModal(sessionId) {
   if (!data.ok) return;
   const s = data.session;
   const moves = data.moves || [];
+  const gLabel = gradeLabelOf(s.grade_level, s.grade_label);
 
   const movesHtml =
     moves.length === 0
@@ -329,8 +409,8 @@ async function openSessionDetailModal(sessionId) {
         <div class="move-log-item">
           <div><strong>#${m.seq} ${escapeHtml(m.move_type)}</strong> ${m.choice ? `[${escapeHtml(m.choice)}]` : ''} → <strong>${escapeHtml(m.outcome || '')}</strong></div>
           <div class="row-meta">
-            ${m.prev_rank ? `카드 ${m.prev_rank}${m.prev_suit || ''} → ${m.next_rank}${m.next_suit || ''} · ` : ''}
-            팟 ${m.pot_before ?? '-'}→${m.pot_after ?? '-'} · 금고 ${m.vault_before ?? '-'}→${m.vault_after ?? '-'}
+            ${m.prev_rank ? `카드 ${rankLabel(m.prev_rank)}${m.prev_suit || ''} → ${rankLabel(m.next_rank)}${m.next_suit || ''} · ` : m.next_rank ? `시작 카드 ${rankLabel(m.next_rank)}${m.next_suit || ''} · ` : ''}
+            판돈 ${m.pot_before ?? '-'}→${m.pot_after ?? '-'} · 금고 ${m.vault_before ?? '-'}→${m.vault_after ?? '-'}
             ${m.tickets_delta ? ` · 티켓 ${m.tickets_delta > 0 ? '+' : ''}${m.tickets_delta}` : ''}
           </div>
           ${m.details_json ? `<div class="row-meta">${escapeHtml(m.details_json)}</div>` : ''}
@@ -339,15 +419,16 @@ async function openSessionDetailModal(sessionId) {
           .join('');
 
   openModal(
-    `${s.display_name} 세션 상세`,
+    `${s.display_name} 판 상세`,
     `
       <div style="margin-bottom:12px;font-size:14px">
-        <div>모드: <strong>${s.mode === 'MAIN' ? '본게임' : `연습 ${s.practice_index || ''}`}</strong> (${s.status})</div>
-        <div>최종 점수: <strong>${fmtNum(s.final_score)}점</strong> · <strong>${s.grade_level}등급</strong> · 최대 연승 ${s.max_streak}</div>
-        <div>드로우 ${s.draw_count}회 · 티켓 ${s.tickets} · 조커 발동 ${s.state?.jokerTriggers || 0}회</div>
+        <div>모드: <strong>${s.mode === 'MAIN' ? '본게임' : `연습 ${s.practice_index || ''}/5`}</strong> (${s.status})</div>
+        <div>최종 점수: <strong>${fmtNum(s.final_score)}점</strong> · <strong>${escapeHtml(gLabel)}</strong> · 최대 연승 ${s.max_streak}</div>
+        <div>카드 뽑기 ${s.draw_count}회 · 잔여 티켓 ${s.tickets} · 조커 발동 ${s.state?.jokerTriggers || 0}회</div>
+        ${s.payout_coins !== null && s.payout_coins !== undefined ? `<div>지급 코인: <strong>${s.payout_coins}개</strong> (${s.payout_status || '-'})</div>` : ''}
         ${s.cancel_reason ? `<div style="color:#ffaba5">취소 사유: ${escapeHtml(s.cancel_reason)}</div>` : ''}
       </div>
-      <h4 style="margin:8px 0;color:var(--gold)">전체 이동·아이템·조커 로그 (${moves.length})</h4>
+      <h4 style="margin:8px 0;color:var(--gold)">전체 카드 · 판돈 · 아이템 · 조커 로그 (${moves.length})</h4>
       ${movesHtml}
     `
   );
@@ -361,20 +442,27 @@ async function loadSettingsTab() {
   if (!data.ok) return;
   const s = data.settings;
 
+  $('set-entry-code').value = s.entry_code || 'GROUND';
+  $('ops-entry-code').textContent = s.entry_code || 'GROUND';
+
   const coinsGrid = $('grade-coins-grid');
   coinsGrid.innerHTML = '';
   for (let g = 1; g <= 10; g++) {
+    const tier = tierNameOf(g);
     const div = document.createElement('div');
     div.className = 'coin-item';
     div.innerHTML = `
-      <span>${g}등급</span>
-      <input type="number" min="0" max="1000" data-grade="${g}" value="${s.grade_coins?.[g] ?? 0}" />
+      <span class="coin-item-label">${g}등급 · <span class="coin-item-tier">${escapeHtml(tier)}</span></span>
+      <input type="number" min="0" max="1000" data-grade="${g}" value="${s.grade_coins?.[g] ?? 0}" aria-label="${g}등급 ${tier} 지급 코인" />
     `;
     coinsGrid.appendChild(div);
   }
 
   $('grade-bounds-body').innerHTML = (data.gradeBoundaries || [])
-    .map((b) => `<tr><td><strong>${b.grade}등급</strong></td><td>${escapeHtml(b.label)}</td></tr>`)
+    .map(
+      (b) =>
+        `<tr><td><strong>${b.grade}등급 · ${escapeHtml(b.tier || tierNameOf(b.grade))}</strong></td><td>${escapeHtml(b.label)}</td></tr>`
+    )
     .join('');
 
   $('set-expiry').value = s.entry_expiry_minutes;
@@ -397,6 +485,7 @@ async function saveSettings(e) {
     });
 
   const payload = {
+    entry_code: ($('set-entry-code').value || '').trim(),
     grade_coins,
     entry_expiry_minutes: Number($('set-expiry').value),
     grade_min: Number($('set-grade-min').value),
@@ -414,6 +503,7 @@ async function saveSettings(e) {
 
   const msgEl = $('settings-msg');
   if (data.ok) {
+    $('ops-entry-code').textContent = data.settings.entry_code;
     msgEl.className = 'info-banner';
     msgEl.textContent = '설정이 저장되었어요.';
   } else {
@@ -441,7 +531,7 @@ function openResetModal() {
     '전체 데이터 초기화 확인',
     `
       <p style="margin-top:0;color:#ffccc7">
-        초기화를 실행하면 현재 기록이 CSV로 자동 다운로드된 뒤 모든 입장·세션·지급 데이터가 삭제됩니다.
+        초기화를 실행하면 현재 기록이 UTF-8 BOM CSV로 자동 다운로드된 뒤 모든 입장·세션·지급·차단 데이터가 삭제됩니다.
       </p>
       <input id="reset-pw-input" class="input-field" type="password" placeholder="관리자 비밀번호 재입력" />
       <div id="reset-err" class="error-banner hidden" style="margin-top:8px"></div>
@@ -513,6 +603,11 @@ function bindEvents() {
   });
 
   $('btn-manual-refresh').addEventListener('click', refreshCurrentTab);
+
+  $('btn-jump-code-setting').addEventListener('click', () => {
+    switchTab('settings');
+    setTimeout(() => $('set-entry-code')?.focus(), 80);
+  });
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));

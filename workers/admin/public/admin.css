@@ -1,25 +1,27 @@
-/* GROUND 하이로우 v14 Admin Dashboard — Mobile Portrait First */
+/* GROUND 하이로우 Admin Dashboard — Mobile-Portrait-Only Casino Theme (Black + Red + Gold, ZERO neon!) */
 
 :root {
-  --bg: #13161b;
-  --surface: #1d222a;
-  --surface-2: #262d37;
-  --border: #343d4b;
-  --gold: #e7bf65;
-  --gold-deep: #9c7221;
-  --text: #f2f4f7;
-  --muted: #9aa5b5;
-  --danger: #d94a42;
+  --bg: #0e0e11;
+  --surface: #1b1719;
+  --surface-2: #261e21;
+  --border: #3d2e31;
+  --gold: #ecc56b;
+  --gold-deep: #9c7120;
+  --crimson: #b82e25;
+  --crimson-deep: #6b1713;
+  --text: #f5f1ea;
+  --muted: #b5aaa0;
+  --danger: #d9483f;
   --ok: #3ea86b;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
   margin: 0;
   padding: 0;
   min-height: 100dvh;
-  background: var(--bg);
+  background: radial-gradient(circle at 50% 25%, #231114 0%, var(--bg) 62%);
   color: var(--text);
   font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
   font-size: 16px;
@@ -30,7 +32,8 @@ html, body {
 .hidden { display: none !important; }
 
 .admin-app {
-  max-width: 540px;
+  width: 100%;
+  max-width: 440px;
   min-height: 100dvh;
   margin: 0 auto;
   background: var(--bg);
@@ -42,24 +45,24 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 18px;
 }
 
 .login-card {
   width: 100%;
-  padding: 28px 22px;
+  padding: 26px 20px;
   border-radius: 18px;
   background: var(--surface);
   border: 2px solid var(--gold-deep);
-  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.65);
 }
 
 .brand-chip {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(231, 191, 101, 0.16);
-  border: 1px solid var(--gold-deep);
+  background: rgba(184, 46, 37, 0.28);
+  border: 1px solid #c9584f;
   color: var(--gold);
   font-size: 13px;
   font-weight: 800;
@@ -74,7 +77,7 @@ html, body {
 
 .login-sub {
   margin: 0 0 18px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted);
 }
 
@@ -86,18 +89,26 @@ html, body {
 
 .input-field {
   width: 100%;
-  min-height: 50px;
+  min-height: 52px;
   padding: 10px 14px;
   border-radius: 12px;
   border: 1.5px solid var(--border);
-  background: #111419;
+  background: #110e10;
   color: var(--text);
   font-size: 16px;
 }
 
 .input-field.compact {
-  min-height: 44px;
+  min-height: 46px;
   padding: 8px 12px;
+}
+
+.input-field.code-field {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  border-color: var(--gold-deep);
 }
 
 .input-field:focus {
@@ -107,7 +118,7 @@ html, body {
 
 .btn-gold {
   width: 100%;
-  min-height: 54px;
+  min-height: 56px;
   border-radius: 12px;
   border: 1.5px solid #f5da97;
   background: linear-gradient(180deg, #ecc56d, #b07f24);
@@ -119,7 +130,7 @@ html, body {
 
 .btn-danger {
   width: 100%;
-  min-height: 52px;
+  min-height: 56px;
   border-radius: 12px;
   border: 1.5px solid #f28c85;
   background: linear-gradient(180deg, #c93b32, #8a1f18);
@@ -130,26 +141,27 @@ html, body {
 }
 
 .btn-sm {
-  min-height: 38px;
+  min-height: 42px;
   padding: 6px 12px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn-sm.gold {
   border-color: var(--gold);
-  background: linear-gradient(180deg, #e7bf65, #a97822);
+  background: linear-gradient(180deg, #ecc56b, #a97822);
   color: #1b1306;
 }
 
 .btn-sm.danger-outline {
   border-color: #a9443e;
-  color: #ffb8b3;
+  color: #ffc2bd;
 }
 
 .btn-sm.ok {
@@ -161,7 +173,7 @@ html, body {
 .error-banner {
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(168, 36, 29, 0.85);
+  background: rgba(168, 36, 29, 0.88);
   border: 1px solid #ee7b74;
   color: #fff;
   font-size: 14px;
@@ -171,7 +183,7 @@ html, body {
 .info-banner {
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(34, 92, 60, 0.85);
+  background: rgba(34, 92, 60, 0.88);
   border: 1px solid #6ad197;
   color: #ecfff4;
   font-size: 14px;
@@ -194,8 +206,8 @@ html, body {
   justify-content: space-between;
   gap: 8px;
   padding: 12px 14px;
-  background: rgba(19, 22, 27, 0.95);
-  border-bottom: 1px solid var(--border);
+  background: rgba(18, 14, 16, 0.96);
+  border-bottom: 1.5px solid var(--border);
 }
 
 .header-title {
@@ -228,6 +240,31 @@ html, body {
   display: flex;
 }
 
+.entry-code-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #38181a, #211012);
+  border: 1.5px solid var(--gold-deep);
+}
+
+.code-banner-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.code-banner-val {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
 .section-card {
   padding: 14px;
   border-radius: 14px;
@@ -237,12 +274,17 @@ html, body {
 
 .danger-card {
   border-color: #7d322e;
-  background: #231819;
+  background: #231516;
+}
+
+.danger-desc,
+.setting-help {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--muted);
 }
 
 .danger-desc {
-  margin: 0 0 12px;
-  font-size: 14px;
   color: #f0beb9;
 }
 
@@ -250,6 +292,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
@@ -268,7 +311,7 @@ html, body {
 }
 
 .count-badge.gold { background: var(--gold); color: #1d1305; }
-.count-badge.warn { background: #a8322a; color: #fff; }
+.count-badge.warn { background: var(--crimson); color: #fff; }
 
 .card-list {
   display: flex;
@@ -279,9 +322,9 @@ html, body {
 .empty-msg {
   padding: 14px;
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted);
-  background: rgba(12, 15, 19, 0.5);
+  background: rgba(10, 9, 11, 0.55);
   border-radius: 10px;
 }
 
@@ -300,8 +343,8 @@ html, body {
   cursor: pointer;
 }
 
-.item-row.clickable:hover {
-  border-color: var(--gold-deep);
+.item-row.clickable:active {
+  border-color: var(--gold);
 }
 
 .row-main {
@@ -323,17 +366,20 @@ html, body {
   font-size: 13px;
   color: var(--muted);
   margin-top: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .pill {
   display: inline-block;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 800;
 }
 .pill.main { background: #c59536; color: #1b1305; }
-.pill.practice { background: #365c57; color: #e2fffb; }
+.pill.practice { background: #6b2220; border: 1px solid #c95f59; color: #fff0ee; }
+.pill.waiting { background: #382e28; border: 1px solid #8a735e; color: #f2e8dc; }
 .pill.pending { background: #9c6a1f; color: #fff6dc; }
 .pill.paid { background: #266b45; color: #e7fff1; }
 .pill.cancelled { background: #782722; color: #ffdedc; }
@@ -360,9 +406,9 @@ html, body {
 }
 
 .grade-coins-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .coin-item {
@@ -370,19 +416,30 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 10px;
   background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.coin-item-label {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.coin-item-tier {
+  color: var(--gold);
 }
 
 .coin-item input {
-  width: 72px;
-  min-height: 38px;
+  width: 82px;
+  min-height: 40px;
   text-align: right;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: #111419;
+  background: #110e10;
   color: var(--gold);
   font-size: 16px;
   font-weight: 800;
@@ -396,7 +453,7 @@ html, body {
 
 .readonly-table th,
 .readonly-table td {
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
 }
@@ -422,7 +479,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -433,10 +490,10 @@ html, body {
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
-  max-width: 540px;
+  max-width: 440px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: #181c23;
+  background: #161214;
   border-top: 1.5px solid var(--border);
   z-index: 40;
 }
@@ -459,7 +516,7 @@ html, body {
 .tab-btn .tab-icon { font-size: 20px; }
 .tab-btn.active {
   color: var(--gold);
-  background: rgba(231, 191, 101, 0.09);
+  background: rgba(236, 197, 107, 0.1);
   border-top: 2px solid var(--gold);
 }
 
@@ -467,10 +524,10 @@ html, body {
 .undo-toast {
   position: fixed;
   left: 50%;
-  bottom: 76px;
+  bottom: 74px;
   transform: translateX(-50%);
   width: calc(100% - 24px);
-  max-width: 500px;
+  max-width: 416px;
   z-index: 60;
   display: flex;
   align-items: center;
@@ -478,13 +535,13 @@ html, body {
   gap: 10px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: #242b35;
+  background: #271e20;
   border: 1.5px solid var(--gold);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.78);
 }
 
 .btn-undo {
-  min-height: 36px;
+  min-height: 40px;
   padding: 4px 12px;
   border-radius: 8px;
   border: none;
@@ -499,7 +556,7 @@ html, body {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(6, 8, 12, 0.8);
+  background: rgba(6, 6, 8, 0.84);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -508,7 +565,7 @@ html, body {
 
 .modal-card {
   width: 100%;
-  max-width: 480px;
+  max-width: 416px;
   max-height: 86dvh;
   display: flex;
   flex-direction: column;
@@ -533,8 +590,8 @@ html, body {
 }
 
 .btn-close {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -551,8 +608,10 @@ html, body {
 .move-log-item {
   padding: 8px 10px;
   border-radius: 9px;
-  background: #14181f;
+  background: #131012;
   border: 1px solid var(--border);
   font-size: 13px;
   margin-bottom: 6px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

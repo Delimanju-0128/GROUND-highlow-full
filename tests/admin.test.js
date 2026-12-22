@@ -41,11 +41,9 @@ test('Player Worker strictly isolates admin routes (returns 404)', async () => {
 test('Admin auth: 5 failed logins -> 1 min lock, 12h cookie session, logout', async () => {
   const ctx = setupWorkers();
 
-  // Unauthenticated request rejected
   const unauth = await ctx.admin.fetch(new Request('http://localhost:8788/api/admin/dashboard'), ctx.adminEnv);
   assert.equal(unauth.status, 401);
 
-  // 4 wrong logins -> 401
   for (let i = 0; i < 4; i++) {
     const r = await ctx.admin.fetch(
       new Request('http://localhost:8788/api/admin/auth/login', {
@@ -58,7 +56,6 @@ test('Admin auth: 5 failed logins -> 1 min lock, 12h cookie session, logout', as
     assert.equal(r.status, 401);
   }
 
-  // 5th wrong login -> 429 locked for 1 minute
   const fifth = await ctx.admin.fetch(
     new Request('http://localhost:8788/api/admin/auth/login', {
       method: 'POST',
@@ -69,7 +66,6 @@ test('Admin auth: 5 failed logins -> 1 min lock, 12h cookie session, logout', as
   );
   assert.equal(fifth.status, 429);
 
-  // Even correct password blocked during 1 minute lock
   const blockedCorrect = await ctx.admin.fetch(
     new Request('http://localhost:8788/api/admin/auth/login', {
       method: 'POST',
@@ -80,7 +76,6 @@ test('Admin auth: 5 failed logins -> 1 min lock, 12h cookie session, logout', as
   );
   assert.equal(blockedCorrect.status, 429);
 
-  // Advance 61s -> lock expires -> login succeeds with 12h cookie
   ctx.advance(61_000);
   const okLogin = await ctx.admin.fetch(
     new Request('http://localhost:8788/api/admin/auth/login', {
@@ -96,14 +91,12 @@ test('Admin auth: 5 failed logins -> 1 min lock, 12h cookie session, logout', as
   assert.ok(setCookie.includes('Max-Age=43200'));
   const cookiePair = setCookie.split(';')[0];
 
-  // Authenticated request works
   const dash = await ctx.admin.fetch(
     new Request('http://localhost:8788/api/admin/dashboard', { headers: { cookie: cookiePair } }),
     ctx.adminEnv
   );
   assert.equal(dash.status, 200);
 
-  // Advance 12 hours + 1s -> cookie expires
   ctx.advance(12 * 60 * 60 * 1000 + 1000);
   const expired = await ctx.admin.fetch(
     new Request('http://localhost:8788/api/admin/dashboard', { headers: { cookie: cookiePair } }),
@@ -113,35 +106,10 @@ test('Admin auth: 5 failed logins -> 1 min lock, 12h cookie session, logout', as
   ctx.db.close();
 });
 
-test('Admin payouts (pay/undo/cancel with mandatory reason), records, CSV BOM, settings & reset', async () => {
+test('Admin payouts (LoL tier, coin count at pay moment, double-pay block, undo, cancel), entry_code settings, CSV BOM & reset', async () => {
   const ctx = setupWorkers();
 
-  // Create & finish a MAIN session via Player Worker
-  const entryRes = await (
-    await ctx.player.fetch(
-      new Request('http://localhost:8787/api/entry', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ grade: 2, classNo: 4, studentNo: 12, name: '최유진' }),
-      }),
-      ctx.playerEnv
-    )
-  ).json();
-
-  const mainRes = await (
-    await ctx.player.fetch(
-      new Request(`http://localhost:8787/api/entries/${entryRes.entry.id}/start-main`, { method: 'POST' }),
-      ctx.playerEnv
-    )
-  ).json();
-  const sid = mainRes.session.id;
-
-  await ctx.player.fetch(new Request(`http://localhost:8787/api/sessions/${sid}/begin`, { method: 'POST' }), ctx.playerEnv);
-  await ctx.db.prepare('UPDATE sessions SET vault = 850 WHERE id = ?').bind(sid).run();
-  ctx.advance(31_000);
-  await ctx.player.fetch(new Request(`http://localhost:8787/api/sessions/${sid}/finish`, { method: 'POST' }), ctx.playerEnv);
-
-  // Admin login
+  // Admin login first
   const loginRes = await ctx.admin.fetch(
     new Request('http://localhost:8788/api/admin/auth/login', {
       method: 'POST',
@@ -152,20 +120,82 @@ test('Admin payouts (pay/undo/cancel with mandatory reason), records, CSV BOM, s
   );
   const cookie = loginRes.headers.get('set-cookie').split(';')[0];
 
-  // Dashboard shows pending payout
+  // Verify default settings (entry_code = GROUND, ranges = 1~3 / 1~10 / 1~35, 10 LoL tiers)
+  const initSettings = await (
+    await ctx.admin.fetch(new Request('http://localhost:8788/api/admin/settings', { headers: { cookie } }), ctx.adminEnv)
+  ).json();
+  assert.equal(initSettings.settings.entry_code, 'GROUND');
+  assert.equal(initSettings.settings.class_max, 10);
+  assert.equal(initSettings.settings.number_max, 35);
+  assert.equal(initSettings.gradeBoundaries[9].tier, '챌린저');
+
+  // Create entry via Player Worker with entryCode: 'GROUND'
+  const entryRes = await (
+    await ctx.player.fetch(
+      new Request('http://localhost:8787/api/entry', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ grade: 2, classNo: 4, studentNo: 12, name: '최유진', entryCode: 'GROUND' }),
+      }),
+      ctx.playerEnv
+    )
+  ).json();
+  assert.equal(entryRes.ok, true);
+
+  // Waiting guest appears immediately in dashboard waitingEntries
+  const dashWaiting = await (
+    await ctx.admin.fetch(new Request('http://localhost:8788/api/admin/dashboard', { headers: { cookie } }), ctx.adminEnv)
+  ).json();
+  assert.equal(dashWaiting.waitingEntries.length, 1);
+  assert.equal(dashWaiting.waitingEntries[0].displayName, '20412_최유진');
+
+  const mainRes = await (
+    await ctx.player.fetch(
+      new Request(`http://localhost:8787/api/entries/${entryRes.entry.id}/start-main`, { method: 'POST' }),
+      ctx.playerEnv
+    )
+  ).json();
+  const sid = mainRes.session.id;
+
+  await ctx.player.fetch(new Request(`http://localhost:8787/api/sessions/${sid}/begin`, { method: 'POST' }), ctx.playerEnv);
+  await ctx.db.prepare('UPDATE sessions SET vault = 1340 WHERE id = ?').bind(sid).run(); // 1340 -> 8등급 마스터!
+  ctx.advance(31_000);
+  await ctx.player.fetch(new Request(`http://localhost:8787/api/sessions/${sid}/finish`, { method: 'POST' }), ctx.playerEnv);
+
+  // Dashboard shows pending payout with LoL tier '마스터'
   const dash = await (
     await ctx.admin.fetch(new Request('http://localhost:8788/api/admin/dashboard', { headers: { cookie } }), ctx.adminEnv)
   ).json();
   assert.equal(dash.pendingPayouts.length, 1);
   const payoutId = dash.pendingPayouts[0].id;
-  assert.equal(dash.pendingPayouts[0].grade_level, 6); // 850 -> grade 6
+  assert.equal(dash.pendingPayouts[0].grade_level, 8);
+  assert.equal(dash.pendingPayouts[0].grade_tier, '마스터');
+  assert.equal(dash.pendingPayouts[0].grade_label, '8등급 · 마스터');
 
-  // Mark paid
+  // Update grade 8 coins from 7 -> 9 BEFORE clicking pay -> pay must record 9 coins!
+  await ctx.admin.fetch(
+    new Request('http://localhost:8788/api/admin/settings', {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ entry_code: 'GROUND26', entry_expiry_minutes: 45, grade_coins: { 8: 9, 10: 15 } }),
+    }),
+    ctx.adminEnv
+  );
+
   const payRes = await ctx.admin.fetch(
     new Request(`http://localhost:8788/api/admin/payouts/${payoutId}/pay`, { method: 'POST', headers: { cookie } }),
     ctx.adminEnv
   );
   assert.equal(payRes.status, 200);
+  const payJson = await payRes.json();
+  assert.equal(payJson.payout.coins, 9);
+
+  // Second concurrent pay attempt rejected with 409 ALREADY_PAID
+  const dupPay = await ctx.admin.fetch(
+    new Request(`http://localhost:8788/api/admin/payouts/${payoutId}/pay`, { method: 'POST', headers: { cookie } }),
+    ctx.adminEnv
+  );
+  assert.equal(dupPay.status, 409);
 
   // Undo reverts to PENDING
   const undoRes = await (
@@ -204,11 +234,12 @@ test('Admin payouts (pay/undo/cancel with mandatory reason), records, CSV BOM, s
   assert.equal(okCancel.payout.status, 'CANCELLED');
   assert.equal(okCancel.payout.cancel_reason, '오지급 정정');
 
-  // Session detail & UTF-8 BOM CSV export
+  // Session detail & UTF-8 BOM CSV export (includes LoL tier name '마스터')
   const detail = await (
     await ctx.admin.fetch(new Request(`http://localhost:8788/api/admin/sessions/${sid}`, { headers: { cookie } }), ctx.adminEnv)
   ).json();
   assert.equal(detail.ok, true);
+  assert.equal(detail.session.grade_label, '8등급 · 마스터');
   assert.ok(detail.moves.length >= 2);
 
   const csvRes = await ctx.admin.fetch(
@@ -219,20 +250,18 @@ test('Admin payouts (pay/undo/cancel with mandatory reason), records, CSV BOM, s
   assert.deepEqual(Array.from(csvBytes.slice(0, 3)), [0xef, 0xbb, 0xbf]);
   const csvText = new TextDecoder('utf-8').decode(csvBytes);
   assert.match(csvText, /20412_최유진/);
+  assert.match(csvText, /8등급 · 마스터/);
 
-  // Update settings
-  const putSet = await (
-    await ctx.admin.fetch(
-      new Request('http://localhost:8788/api/admin/settings', {
-        method: 'PUT',
-        headers: { cookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ entry_expiry_minutes: 45, grade_coins: { 10: 15 } }),
-      }),
-      ctx.adminEnv
-    )
-  ).json();
-  assert.equal(putSet.settings.entry_expiry_minutes, 45);
-  assert.equal(putSet.settings.grade_coins[10], 15);
+  // Empty entry_code rejected in settings update
+  const badCodeUpdate = await ctx.admin.fetch(
+    new Request('http://localhost:8788/api/admin/settings', {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ entry_code: '   ' }),
+    }),
+    ctx.adminEnv
+  );
+  assert.equal(badCodeUpdate.status, 400);
 
   // Reset requires correct password and returns backup CSV before clearing
   const badReset = await ctx.admin.fetch(
@@ -259,7 +288,6 @@ test('Admin payouts (pay/undo/cancel with mandatory reason), records, CSV BOM, s
   assert.equal(okReset.backupCsv.startsWith('\uFEFF'), true);
   assert.match(okReset.backupCsv, /20412_최유진/);
 
-  // Operational tables cleared
   const afterReset = await (
     await ctx.admin.fetch(new Request('http://localhost:8788/api/admin/records', { headers: { cookie } }), ctx.adminEnv)
   ).json();

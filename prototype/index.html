@@ -2,797 +2,1384 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GROUND 하이로우 v1.4 — 프로토타입</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23181a1f' stroke='%23d4a948' stroke-width='2'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' fill='%23d4a948'%3E♠%3C/text%3E%3C/svg%3E" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GROUND 하이로우 — 모바일 프로토타입 (CODRISM)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23191213' stroke='%23e8be59' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23f2cf78'%3E♠%3C/text%3E%3C/svg%3E" />
   <style>
+    /* GROUND 하이로우 Standalone Prototype — Mobile-Portrait-Only (390x844) Top-View 3D Casino UI
+       Strictly Black + Casino Crimson Red + Metallic Gold + Dark Wood (ZERO neon glow!) */
     :root {
-      --bg: #16181d;
-      --panel: #20242c;
-      --table: #101216;
-      --border: #3a404c;
-      --gold: #d9b153;
-      --gold-dim: #7c642c;
-      --red: #ff3b30;
-      --blue: #2f6496;
-      --crimson: #a8332b;
-      --text: #f2f3f5;
-      --muted: #9aa3b2;
+      --bg-obsidian: #0c0d10;
+      --bg-vignette: #07080a;
+      --felt-crimson: #541317;
+      --felt-crimson-deep: #360b0e;
+      --gold-bright: #f3d078;
+      --gold-mid: #c89a3e;
+      --gold-deep: #7f5a1d;
+      --silver-light: #d2dae2;
+      --crimson: #c93028;
+      --crimson-bright: #e0483e;
+      --digit-red: #ff3b28;
+      --text-light: #f5efe3;
+      --text-muted: #bfb4a2;
+      --shadow-heavy: 0 16px 34px rgba(0, 0, 0, 0.78);
+      --shadow-med: 0 8px 18px rgba(0, 0, 0, 0.6);
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
       min-height: 100dvh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+      background: radial-gradient(circle at 50% 32%, #261215 0%, var(--bg-obsidian) 58%, var(--bg-vignette) 100%);
+      color: var(--text-light);
+      font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
       font-size: 16px;
-      line-height: 1.4;
+      line-height: 1.42;
       touch-action: manipulation;
+      overscroll-behavior: none;
       user-select: none;
     }
 
     .hidden { display: none !important; }
 
-    .wrap {
+    .app-root {
       width: 100%;
       min-height: 100dvh;
       display: flex;
-      flex-direction: column;
-      align-items: center;
       justify-content: center;
-      padding: 10px;
+      align-items: stretch;
+      overflow-x: hidden;
     }
 
-    /* Simple Start & Result Cards */
-    .card-box {
+    .mobile-frame {
       width: 100%;
-      max-width: 420px;
-      background: var(--panel);
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      padding: 24px 20px;
-      text-align: center;
-    }
-
-    .card-box h1 {
-      margin: 0 0 8px;
-      font-size: 26px;
-      color: var(--gold);
-    }
-
-    .sub {
-      margin: 0 0 18px;
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    .stack {
+      max-width: 430px;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      padding: 6px 10px 10px;
+      gap: 6px;
     }
 
-    .btn {
-      width: 100%;
-      min-height: 52px;
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: 2px solid var(--border);
-      background: #2a303b;
-      color: var(--text);
-      font-size: 16px;
+    .mobile-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+      padding: 4px 10px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(34, 23, 21, 0.92), rgba(18, 13, 13, 0.95));
+      border: 1.5px solid rgba(200, 154, 62, 0.42);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+    }
+
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    .topbar-booth { color: var(--gold-bright); }
+    .topbar-club { color: var(--text-muted); font-weight: 700; }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-proto-ticket {
+      min-height: 30px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--gold-mid);
+      background: #2b1f14;
+      color: var(--gold-bright);
+      font-size: 12px;
       font-weight: 800;
       cursor: pointer;
     }
 
-    .btn-gold {
-      background: var(--gold);
-      border-color: #f0d284;
-      color: #1a1407;
-    }
-
-    .btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-    /* Main Game Wireframe Grid — Mobile Portrait First (390x844) */
-    .game-shell {
-      width: 100%;
-      max-width: 420px;
+    .mute-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold-mid);
+      background: linear-gradient(180deg, #332620, #191310);
+      color: var(--gold-bright);
+      font-size: 16px;
+      cursor: pointer;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      grid-template-areas:
-        "top top"
-        "vault timer"
-        "table table"
-        "store slots"
-        "controls controls"
-        "log log";
+      place-items: center;
+      padding: 0;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      flex: 1;
+    }
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .table-plaque {
+      position: relative;
+      width: 100%;
+      padding: 22px 18px 20px;
+      border-radius: 18px;
+      background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 36px),
+        linear-gradient(180deg, #2a1c19 0%, #171110 100%);
+      border: 3px solid var(--gold-deep);
+      box-shadow: inset 0 0 0 1.5px rgba(243,208,120,0.32), inset 0 2px 16px rgba(0,0,0,0.65), var(--shadow-heavy);
+      text-align: center;
+    }
+    .entry-plaque { padding: 15px 16px 17px; }
+
+    .ornate-corner {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border: 2.5px solid var(--gold-bright);
+      pointer-events: none;
+    }
+    .ornate-corner.tl { top: 7px; left: 7px; border-right: none; border-bottom: none; border-top-left-radius: 7px; }
+    .ornate-corner.tr { top: 7px; right: 7px; border-left: none; border-bottom: none; border-top-right-radius: 7px; }
+    .ornate-corner.bl { bottom: 7px; left: 7px; border-right: none; border-top: none; border-bottom-left-radius: 7px; }
+    .ornate-corner.br { bottom: 7px; right: 7px; border-left: none; border-top: none; border-bottom-right-radius: 7px; }
+
+    .brand-badges {
+      display: flex;
+      justify-content: center;
       gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .badge-gold {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ecc56d, #a97b28);
+      color: #1c1306;
+      font-weight: 900;
+      font-size: 13px;
+    }
+    .badge-crimson {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #7c1d1a, #4d100e);
+      border: 1.5px solid #c9584f;
+      color: #ffecea;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .hero-emblem { width: 140px; height: 90px; margin: 4px auto 8px; }
+    .hero-title {
+      margin: 4px 0 12px;
+      font-size: 30px;
+      font-weight: 900;
+      color: var(--gold-bright);
+      text-shadow: 0 3px 0 #3d280a, 0 8px 16px rgba(0, 0, 0, 0.65);
+    }
+    .hero-notice {
+      margin: 0 0 18px;
+      font-size: 16px;
+      background: rgba(14, 11, 12, 0.65);
+      border: 1px solid rgba(200, 154, 62, 0.38);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .btn-primary, .btn-secondary {
+      width: 100%;
+      min-height: 58px;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-gold-3d {
+      border: 2px solid #f7dc96;
+      background: linear-gradient(180deg, #f3d280 0%, #c89535 58%, #986a1c 100%);
+      color: #1e1305;
+      box-shadow: 0 5px 0 #593b0c, 0 10px 18px rgba(0, 0, 0, 0.55);
+    }
+    .btn-wood-3d {
+      border: 2px solid var(--gold-mid);
+      background: linear-gradient(180deg, #432826 0%, #261615 100%);
+      color: var(--gold-bright);
+      box-shadow: 0 5px 0 #140b0a, 0 10px 16px rgba(0, 0, 0, 0.5);
+    }
+    button:disabled {
+      opacity: 0.44;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .btn-ghost-sm {
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold-deep);
+      background: rgba(16, 13, 13, 0.78);
+      color: var(--text-light);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .screen-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .entry-form {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      text-align: left;
+    }
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-label { font-size: 15px; font-weight: 800; color: var(--gold-bright); }
+    .proto-code-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .proto-code-hint code {
+      color: var(--gold-bright);
+      background: rgba(243, 208, 120, 0.14);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-weight: 900;
+    }
+    .grade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grade-btn {
+      min-height: 56px;
+      border-radius: 12px;
+      border: 2px solid var(--gold-deep);
+      background: linear-gradient(180deg, #2d201d, #191210);
+      color: var(--text-light);
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .grade-btn.selected {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, #ecc36a, #a67825);
+      color: #1c1205;
+    }
+    .field-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field-select, .field-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--gold-deep);
+      background: #120f10;
+      color: var(--text-light);
+      font-size: 16px;
+      font-weight: 700;
+      user-select: text;
+    }
+    .field-input:focus, .field-select:focus {
+      outline: none;
+      border-color: var(--gold-bright);
+    }
+    .id-preview-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: rgba(12, 10, 11, 0.85);
+      border: 1.5px solid rgba(200, 154, 62, 0.45);
+    }
+    .preview-caption { font-size: 15px; color: var(--text-muted); }
+    .preview-value { font-size: 19px; color: var(--gold-bright); }
+    .alert-box {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(145, 28, 22, 0.9);
+      border: 1.5px solid #e56e65;
+      color: #fff6f5;
+      font-size: 15px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .player-id-banner {
+      margin: 6px 0 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(13, 11, 12, 0.78);
+      border: 1.5px solid var(--gold-deep);
+    }
+    .id-caption { display: block; font-size: 14px; color: var(--text-muted); }
+    .id-big { font-size: 27px; font-weight: 900; color: var(--gold-bright); }
+    .practice-meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #3b1719, #240e10);
+      border: 1.5px solid #9c3a3a;
+      margin-bottom: 14px;
+    }
+    .meter-label { font-size: 16px; font-weight: 800; }
+    .meter-value { font-size: 22px; font-weight: 900; color: var(--gold-bright); }
+    .waiting-rules-hint { font-size: 16px; color: var(--text-muted); margin-bottom: 16px; }
+    .waiting-actions { display: flex; flex-direction: column; gap: 11px; }
+
+    /* 3D Tabletop Layout */
+    .screen-tabletop { width: 100%; justify-content: space-between; }
+    .tabletop-stage {
+      position: relative;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 7px;
       align-items: stretch;
     }
-
-    /* Top utility bar */
-    .top-bar {
-      grid-area: top;
+    .practice-top-bar {
+      grid-column: 1 / -1;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 6px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--panel);
-      font-size: 13px;
-    }
-
-    .mode-tag {
-      font-weight: 800;
-      color: var(--gold);
-    }
-
-    .mode-tag.practice {
-      color: #7ee0c6;
-    }
-
-    .top-actions {
-      display: flex;
-      gap: 6px;
-    }
-
-    .btn-tiny {
-      padding: 4px 8px;
-      font-size: 12px;
-      font-weight: 700;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #2b313d;
-      color: var(--text);
-      cursor: pointer;
-    }
-
-    .btn-tiny.test {
-      border-color: var(--gold-dim);
-      color: var(--gold);
-    }
-
-    /* Top-Left: VAULT Box */
-    .box-vault {
-      grid-area: vault;
-      background: var(--panel);
-      border: 2px solid #8a95a3;
+      padding: 5px 11px;
       border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-
-    .box-vault.flash-ok {
-      border-color: var(--gold);
-      background: #2d291c;
-    }
-
-    .box-vault.flash-hit {
-      border-color: var(--red);
-      background: #331c1c;
-    }
-
-    .box-label {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-    }
-
-    .vault-score {
-      font-size: 26px;
+      background: linear-gradient(180deg, #541b1e, #331012);
+      border: 1.5px solid #c9625d;
+      font-size: 14px;
       font-weight: 900;
-      color: var(--gold);
-      line-height: 1.15;
+      color: #fff2f0;
     }
+    .practice-warn-text { font-size: 12px; color: var(--gold-bright); }
 
-    .vault-status {
-      font-size: 12px;
-      color: #c9d2de;
-      min-height: 17px;
-    }
-
-    /* Top-Right: Timer Box (Rounded gold border + red digits) */
-    .box-timer {
-      grid-area: timer;
-      background: #121010;
-      border: 3px solid var(--gold);
-      border-radius: 12px;
-      padding: 10px 12px;
+    .prop-hud-center {
+      grid-column: 1 / -1;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      gap: 4px;
+      padding: 2px 2px 0;
+    }
+    .hud-player-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hud-name { font-size: 16px; font-weight: 900; color: var(--gold-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hud-mode-pill {
+      font-size: 13px;
+      font-weight: 900;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #e5bc62, #9e6f1e);
+      color: #1c1205;
+    }
+    .hud-mode-pill.practice {
+      background: linear-gradient(180deg, #8c2725, #571514);
+      border: 1px solid #d9726c;
+      color: #fff2f0;
+    }
+    .hud-effects-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .hud-effects-row:empty { display: none; }
+    .effect-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: #231919;
+      border: 1.5px solid var(--gold-mid);
+      color: var(--gold-bright);
+    }
+    .effect-pill.danger { background: #471515; border-color: #df5d54; color: #ffe3e0; }
+    .effect-pill.buff { background: #2f2311; border-color: #f0c967; color: #fff3c2; }
+
+    .prop-safe {
+      grid-column: 1 / 7;
       position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px 5px 5px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(46, 51, 58, 0.9), rgba(20, 23, 27, 0.95));
+      border: 1.5px solid rgba(182, 194, 206, 0.42);
+      box-shadow: var(--shadow-med);
+    }
+    .safe-svg-wrap { width: 68px; height: 66px; flex-shrink: 0; }
+    .safe-svg-wrap svg { width: 100%; height: 100%; overflow: visible; }
+    .prop-safe .safe-door-group { transform-origin: 26px 50px; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .prop-safe .safe-wheel-group { transform-origin: 48px 52px; transition: transform 0.35s ease-out; }
+    .prop-safe .safe-gold-beam { opacity: 0.25; transition: opacity 0.35s ease; }
+    .prop-safe.vault-open .safe-wheel-group { transform: rotate(220deg); }
+    .prop-safe.vault-open .safe-door-group { transform: perspective(180px) rotateY(-58deg) translateX(-4px); }
+    .prop-safe.vault-open .safe-gold-beam { opacity: 1; }
+    .prop-safe.vault-hit { animation: safeShake 0.48s ease; }
+    @keyframes safeShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px) rotate(-2deg); }
+      75% { transform: translateX(5px) rotate(2deg); }
+    }
+    .safe-readout { display: flex; flex-direction: column; min-width: 0; }
+    .prop-label { font-size: 11px; font-weight: 800; color: var(--silver-light); }
+    .vault-num { font-size: 22px; font-weight: 900; color: var(--gold-bright); line-height: 1.1; }
+    .float-layer { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+    .float-delta {
+      position: absolute;
+      right: 8px;
+      top: -4px;
+      font-size: 17px;
+      font-weight: 900;
+      color: #ffe38a;
+      animation: floatUp 1.05s ease-out forwards;
+    }
+    .float-delta.negative { color: #ff6e66; }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(6px); }
+      100% { opacity: 0; transform: translateY(-32px); }
     }
 
-    .box-timer.frozen {
-      border-color: #7cc9f2;
-      background: #12202b;
+    .prop-timer { grid-column: 7 / 13; display: flex; }
+    .timer-pedestal {
+      width: 100%;
+      padding: 5px 6px 7px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #2b2220 0%, #161110 100%);
+      border: 1.5px solid rgba(200, 154, 62, 0.4);
+      box-shadow: var(--shadow-med);
+      display: flex;
+      align-items: center;
     }
-
-    .box-timer.warn .timer-digits {
-      color: #ff6b63;
+    .timer-chassis {
+      position: relative;
+      width: 100%;
+      padding: 5px;
+      border-radius: 12px;
+      background: linear-gradient(160deg, #f5d88c 0%, #d4a449 38%, #9a6f21 74%, #e7c470 100%);
     }
-
+    .timer-bezel {
+      background: linear-gradient(180deg, #1a0d0d 0%, #0b0505 100%);
+      border-radius: 8px;
+      padding: 7px 8px;
+      border: 2px solid #462f0f;
+      text-align: center;
+    }
     .timer-digits {
       font-family: 'Courier New', Consolas, monospace;
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 900;
-      letter-spacing: 0.06em;
-      color: var(--red);
+      letter-spacing: 0.08em;
+      color: var(--digit-red);
+      text-shadow: 0 2px 0 #300604;
       line-height: 1;
     }
-
-    .box-timer.frozen .timer-digits {
-      color: #a9e2ff;
+    .timer-chassis.warning .timer-digits {
+      animation: timerWarnBlink 0.45s ease-in-out infinite alternate;
     }
-
-    .timer-state {
-      margin-top: 4px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
-      min-height: 17px;
+    @keyframes timerWarnBlink {
+      from { color: #ff3b28; transform: scale(1); }
+      to { color: #ffd4ce; transform: scale(1.05); }
     }
-
-    /* Center: Black Table Box with Large Card + Right POT Box */
-    .box-table {
-      grid-area: table;
-      background: var(--table);
-      border: 2px solid var(--gold-dim);
-      border-radius: 12px;
-      padding: 12px;
-      display: grid;
-      grid-template-columns: 1fr 108px;
-      gap: 10px;
-      min-height: 226px;
-      position: relative;
+    .timer-chassis.frozen .timer-digits { color: #cbeeff; }
+    .timer-frost-overlay {
+      position: absolute;
+      inset: 3px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(220,245,255,0.5) 0%, rgba(155,215,245,0.25) 50%, rgba(235,250,255,0.55) 100%);
+      border: 2px solid rgba(215, 244, 255, 0.8);
+      pointer-events: none;
     }
-
-    .table-main {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .table-meta-row {
-      width: 100%;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .tag {
+    .timer-rate-badge {
+      position: absolute;
+      top: -9px;
+      right: -4px;
       padding: 2px 8px;
       border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #1c2028;
-      color: var(--text);
+      background: #2b1815;
+      border: 1.5px solid var(--gold-bright);
+      color: var(--gold-bright);
+      font-size: 11px;
+      font-weight: 900;
     }
 
-    .tag.gold { border-color: var(--gold-dim); color: var(--gold); }
-    .tag.danger { border-color: #9c3832; background: #2e1514; color: #ffbdb8; }
-    .tag.info { border-color: #4f7961; background: #17261e; color: #c7f2d4; }
+    .wood-table {
+      grid-column: 1 / -1;
+      position: relative;
+      width: 100%;
+      padding: 8px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #2d211b 0%, #1d1512 48%, #120d0b 100%);
+      border: 3px solid #674b1f;
+      box-shadow: 0 9px 0 #0c0907, 0 18px 30px rgba(0, 0, 0, 0.78);
+    }
+    .table-corner { position: absolute; width: 30px; height: 30px; z-index: 4; pointer-events: none; }
+    .table-corner.tl { top: -3px; left: -3px; }
+    .table-corner.tr { top: -3px; right: -3px; transform: scaleX(-1); }
+    .table-corner.bl { bottom: -3px; left: -3px; transform: scaleY(-1); }
+    .table-corner.br { bottom: -3px; right: -3px; transform: scale(-1, -1); }
 
+    .table-inner-felt {
+      border-radius: 12px;
+      padding: 5px;
+      background: linear-gradient(180deg, var(--felt-crimson), var(--felt-crimson-deep));
+      border: 2px solid rgba(212, 169, 82, 0.58);
+    }
+    .table-wood-planks {
+      position: relative;
+      border-radius: 9px;
+      padding: 12px 10px 10px;
+      background:
+        repeating-linear-gradient(180deg, rgba(0,0,0,0.36) 0 2px, rgba(255,255,255,0.015) 2px 46px),
+        linear-gradient(180deg, #251e1a 0%, #1a1513 54%, #120f0d 100%);
+      border: 1.5px solid rgba(200, 154, 62, 0.36);
+      display: grid;
+      grid-template-columns: 1fr 104px;
+      grid-template-rows: auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+      min-height: 224px;
+    }
+    .practice-table-badge {
+      position: absolute;
+      top: 7px;
+      left: 9px;
+      padding: 2px 9px;
+      border-radius: 7px;
+      background: rgba(94, 25, 27, 0.94);
+      border: 1px solid #da756e;
+      color: #fff2f0;
+      font-size: 12px;
+      font-weight: 900;
+      z-index: 3;
+    }
+    .phone-hint-strip {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: #281f14;
+      border: 1.5px solid var(--gold-mid);
+      color: #fff1c7;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .card-arena {
+      grid-column: 1 / 2;
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding-top: 4px;
+    }
+    .deck-stack { position: relative; width: 60px; height: 90px; flex-shrink: 0; }
+    .deck-card {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      background: linear-gradient(150deg, #5c181a, #2c0b0d);
+      border: 2px solid #e2c78c;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+    }
+    .deck-card.back-3 { transform: translate(-4px, 4px); }
+    .deck-card.back-2 { transform: translate(-2px, 2px); }
+    .deck-card.back-top { display: grid; place-items: center; padding: 5px; }
+    .card-back-ornament {
+      width: 100%;
+      height: 100%;
+      border-radius: 4px;
+      border: 1.5px solid var(--gold-mid);
+      background: radial-gradient(circle, rgba(243,208,120,0.34) 0%, transparent 58%);
+    }
+    .active-card-slot { position: relative; perspective: 900px; }
     .playing-card {
-      width: 112px;
-      height: 152px;
-      border-radius: 10px;
-      background: #ffffff;
+      width: 108px;
+      height: 154px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #ffffff 0%, #f6f0e4 100%);
+      border: 2px solid #d9cfb8;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.68), 0 3px 0 #bfb399;
       color: #16181c;
-      border: 2px solid #cfd4dc;
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-
-    .playing-card.red { color: #cc2929; }
-
-    .card-corner {
+    .playing-card.suit-red { color: var(--crimson); }
+    .playing-card.card-flip { animation: cardFlipIn 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes cardFlipIn {
+      0% { transform: rotateY(88deg) scale(0.88); }
+      100% { transform: rotateY(0deg) scale(1); }
+    }
+    .card-corner { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+    .card-corner.top-left { top: 7px; left: 8px; }
+    .card-corner.bottom-right { bottom: 7px; right: 8px; transform: rotate(180deg); }
+    .c-rank { font-size: 25px; font-weight: 900; }
+    .c-suit { font-size: 17px; }
+    .card-center-suit { font-size: 52px; line-height: 1; }
+    .outcome-banner {
       position: absolute;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      line-height: 1;
-      font-weight: 900;
-    }
-    .card-corner.tl { top: 8px; left: 9px; }
-    .card-corner.br { bottom: 8px; right: 9px; transform: rotate(180deg); }
-    .card-corner .rk { font-size: 24px; }
-    .card-corner .st { font-size: 16px; }
-    .card-center { font-size: 50px; line-height: 1; }
-
-    /* Table Right: POT Box */
-    .box-pot {
-      border: 2px solid var(--gold-dim);
-      border-radius: 10px;
-      background: #181c22;
-      padding: 10px 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      text-align: center;
-    }
-
-    .box-pot.double {
-      border-color: var(--gold);
-      background: #2b2515;
-    }
-
-    .pot-num {
-      font-size: 24px;
-      font-weight: 900;
-      color: var(--gold);
-    }
-
-    .pot-sub {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    /* Bottom-Left: STORE Button */
-    .box-store {
-      grid-area: store;
-      min-height: 82px;
-      border-radius: 10px;
-      border: 2px solid var(--gold-dim);
-      background: #262018;
-      color: var(--text);
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      cursor: pointer;
-    }
-
-    .box-store strong {
-      font-size: 16px;
-      color: var(--gold);
-    }
-
-    .box-store span {
+      left: 50%;
+      top: -12px;
+      transform: translateX(-50%);
+      padding: 3px 11px;
+      border-radius: 999px;
       font-size: 13px;
-      color: var(--text);
+      font-weight: 900;
+      white-space: nowrap;
+      z-index: 6;
     }
+    .outcome-banner.WIN { background: #e8be5a; color: #1d1305; }
+    .outcome-banner.JACKPOT { background: #ffdb6b; color: #3c1400; border: 2px solid #fff3c2; }
+    .outcome-banner.LOSE { background: #c5332b; color: #fff; }
+    .outcome-banner.PUSH { background: #3f3836; border: 1px solid #b5a79a; color: #f6f2ed; }
 
-    .box-store:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-    /* Bottom-Center/Right: 3-Slot Item Bar */
-    .box-slots {
-      grid-area: slots;
-      background: var(--panel);
-      border: 2px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 5px;
-    }
-
-    .slots-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .slots-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 5px;
-    }
-
-    .slot-btn {
-      min-height: 48px;
-      padding: 4px 2px;
-      border-radius: 7px;
-      border: 1.5px solid var(--border);
-      background: #171a20;
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
+    .streak-strip {
+      grid-column: 1 / 2;
+      grid-row: 3;
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .streak-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(14, 11, 11, 0.9);
+      border: 1.5px solid var(--gold-mid);
+      color: var(--gold-bright);
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .joker-warn-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(82, 18, 24, 0.92);
+      border: 1.5px solid #d45d68;
+      color: #ffe3e6;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .pot-zone {
+      grid-column: 2 / 3;
+      grid-row: 2 / 4;
+      align-self: start;
+      width: 100%;
+      min-height: 168px;
+      border-radius: 10px;
+      border: 2px solid rgba(212, 169, 82, 0.72);
+      background: linear-gradient(180deg, rgba(46, 16, 18, 0.8), rgba(20, 13, 13, 0.9));
+      padding: 7px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pot-frame-label {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: var(--gold-bright);
+      border-bottom: 1px solid rgba(212, 169, 82, 0.45);
+      padding-bottom: 2px;
+      width: 85%;
       text-align: center;
-      line-height: 1.2;
     }
+    .pot-chips-visual { width: 88px; height: 96px; }
+    .pot-chips-visual svg { width: 100%; height: 100%; }
+    .pot-value { font-size: 21px; font-weight: 900; color: var(--gold-bright); }
+    .pot-zone.gold-chip-armed { border-color: #ffe285; background: linear-gradient(180deg, rgba(118,84,20,0.55), rgba(28,16,14,0.92)); }
 
-    .slot-btn.filled {
-      border-color: var(--gold);
-      background: #2b2519;
-      color: var(--gold);
+    .prop-store {
+      grid-column: 1 / 5;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(200, 154, 62, 0.44);
+      background: linear-gradient(180deg, rgba(46, 31, 22, 0.9), rgba(22, 15, 12, 0.95));
+      cursor: pointer;
+      box-shadow: var(--shadow-med);
+      min-height: 92px;
     }
-
-    .slot-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
+    .prop-store.store-shaking { animation: storeShake 0.48s ease forwards; z-index: 40; }
+    @keyframes storeShake {
+      0% { transform: scale(1) rotate(0); }
+      30% { transform: scale(1.08) rotate(-6deg); }
+      60% { transform: scale(1.14) rotate(6deg); }
+      100% { transform: scale(1.75); opacity: 0.3; }
     }
-
-    /* Bottom Controls: LOW / CASH OUT / HIGH */
-    .box-controls {
-      grid-area: controls;
+    .store-svg-wrap { width: 86px; height: 72px; }
+    .store-svg-wrap svg { width: 100%; height: 100%; }
+    .store-ticket-badge {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #17100c;
+      border: 1.5px solid var(--gold-bright);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 900;
+    }
+    .store-disabled-tag, .item-bar-disabled-tag {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      background: rgba(12, 10, 11, 0.78);
       display: grid;
-      grid-template-columns: 1fr 0.92fr 1fr;
-      gap: 8px;
+      place-items: center;
+      color: #e4dcd0;
+      font-size: 13px;
+      font-weight: 900;
     }
 
-    .ctrl {
+    .prop-item-bar {
+      grid-column: 5 / 13;
+      position: relative;
+      padding: 6px 7px 7px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(36, 26, 23, 0.94), rgba(18, 13, 12, 0.96));
+      border: 1.5px solid rgba(200, 154, 62, 0.44);
+      box-shadow: var(--shadow-med);
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .item-bar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .item-used-indicator { color: #ffbe78; font-weight: 900; }
+    .item-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+    .item-slot {
       min-height: 60px;
       border-radius: 10px;
-      border: 2px solid transparent;
-      padding: 6px;
+      border: 2px solid #59411f;
+      background: linear-gradient(180deg, #281e1a, #15100e);
+      color: var(--text-light);
+      padding: 3px 2px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 2px;
       cursor: pointer;
     }
-
-    .ctrl-low { background: var(--blue); border-color: #6ea0cf; color: #fff; }
-    .ctrl-cash { background: var(--gold); border-color: #f3d78e; color: #1c1406; }
-    .ctrl-high { background: var(--crimson); border-color: #e07c74; color: #fff; }
-    .ctrl.dice-mark { outline: 2px solid #ffe07d; }
-    .ctrl:disabled { opacity: 0.38; cursor: not-allowed; }
-
-    .ctrl .main-lbl { font-size: 17px; font-weight: 900; }
-    .ctrl .sub-lbl { font-size: 12px; font-weight: 700; opacity: 0.92; }
-
-    .event-log {
-      grid-area: log;
-      padding: 7px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #1a1d24;
-      font-size: 13px;
-      color: #d6dce6;
-      text-align: center;
-      min-height: 36px;
+    .item-slot.filled {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, #422c1d, #22160f);
     }
-
-    /* Desktop Layout (>= 840px) matching v1.4 Top-View Structure */
-    @media (min-width: 840px) {
-      .game-shell {
-        max-width: 920px;
-        grid-template-columns: 200px 1fr 200px;
-        grid-template-areas:
-          "top top top"
-          "vault table timer"
-          "store table ."
-          "store slots slots"
-          "controls controls controls"
-          "log log log";
-        gap: 12px;
-      }
-
-      .box-table {
-        min-height: 280px;
-        grid-template-columns: 1fr 144px;
-        padding: 18px;
-      }
-
-      .playing-card {
-        width: 136px;
-        height: 184px;
-      }
-
-      .card-center { font-size: 64px; }
-
-      .box-controls {
-        max-width: 640px;
-        width: 100%;
-        margin: 0 auto;
-      }
+    .item-slot .slot-icon { width: 30px; height: 30px; }
+    .item-slot .slot-name {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--gold-bright);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
+    .slot-empty-txt { font-size: 11px; color: #74685c; }
 
-    /* Simple Store Modal & Pause Banner */
-    .overlay {
+    .controls-bar {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 0.94fr 1fr;
+      gap: 8px;
+    }
+    .ctrl-btn {
+      min-height: 64px;
+      border-radius: 14px;
+      padding: 7px 5px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .ctrl-low {
+      border: 2px solid #c9a66b;
+      background: linear-gradient(180deg, #332924 0%, #1b1513 100%);
+      color: #fdf6ea;
+      box-shadow: 0 5px 0 #0d0a09, 0 10px 18px rgba(0, 0, 0, 0.6);
+    }
+    .ctrl-cashout {
+      border: 2px solid #f7dc96;
+      background: linear-gradient(180deg, #efc972 0%, #b88428 100%);
+      color: #1f1304;
+      box-shadow: 0 5px 0 #5b3d0d, 0 10px 18px rgba(0, 0, 0, 0.6);
+    }
+    .ctrl-high {
+      border: 2px solid #ed8d82;
+      background: linear-gradient(180deg, #b82e25 0%, #781914 100%);
+      color: #fff6f4;
+      box-shadow: 0 5px 0 #420c09, 0 10px 18px rgba(0, 0, 0, 0.6);
+    }
+    .ctrl-btn.dice-highlight {
+      border-color: #ffe799;
+      box-shadow: 0 0 0 3px #e8bd55, 0 5px 0 #4d340a;
+    }
+    .ctrl-main { font-size: 18px; font-weight: 900; line-height: 1.1; }
+    .ctrl-sub { font-size: 13px; font-weight: 800; }
+
+    /* Overlays */
+    .store-overlay, .cutscene-overlay, .modal-overlay, .full-overlay {
       position: fixed;
       inset: 0;
-      z-index: 50;
-      background: rgba(0, 0, 0, 0.72);
+      z-index: 80;
+      background: rgba(9, 7, 8, 0.87);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 12px;
     }
-
-    .modal {
+    .store-interior {
       width: 100%;
-      max-width: 480px;
-      max-height: 88dvh;
+      max-width: 420px;
+      max-height: 92dvh;
       display: flex;
       flex-direction: column;
-      background: var(--panel);
-      border: 2px solid var(--gold);
-      border-radius: 12px;
+      border-radius: 18px;
       padding: 14px;
-      gap: 10px;
+      background: linear-gradient(180deg, #3a2319 0%, #20130e 100%);
+      border: 3px solid var(--gold-mid);
     }
-
-    .modal-head {
+    .store-top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 6px;
-      font-size: 14px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
     }
-
-    .store-list {
-      overflow-y: auto;
+    .store-title-wrap, .store-stats { display: flex; align-items: center; gap: 6px; }
+    .store-sign {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #7d2520, #4d1310);
+      border: 2px solid var(--gold-bright);
+      color: #fff2ce;
+      font-weight: 900;
+    }
+    .store-slow-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #2b1d15;
+      border: 1px solid var(--gold-mid);
+      color: #fff1c7;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .store-slow-pill.frozen { background: #1a2c38; border-color: #9ad5f5; color: #e3f6ff; }
+    .store-timer-readout {
+      font-family: 'Courier New', monospace;
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--digit-red);
+      background: #130909;
+      padding: 3px 9px;
+      border-radius: 8px;
+      border: 1.5px solid var(--gold-mid);
+    }
+    .store-tickets-readout { font-size: 17px; font-weight: 900; color: var(--gold-bright); }
+    .store-slots-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(14, 9, 8, 0.72);
+      margin-bottom: 10px;
+    }
+    .store-feedback { color: #ffe285; font-weight: 800; font-size: 13px; }
+    .store-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
+      margin-bottom: 10px;
+      overflow-y: auto;
       flex: 1;
       min-height: 0;
     }
-
-    .store-item {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #171a20;
-      padding: 8px;
+    .store-card {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 5px;
-      font-size: 12px;
+      padding: 9px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #2b1d17, #19110d);
+      border: 1.5px solid #6f5024;
     }
-
-    .store-item strong {
-      font-size: 14px;
-      color: var(--gold);
-    }
-
-    .store-item .pen {
-      color: #f0a49e;
-      font-size: 11px;
-    }
-
-    .buy-btn {
+    .store-card-top { display: flex; align-items: center; gap: 7px; }
+    .store-item-svg { width: 36px; height: 36px; flex-shrink: 0; }
+    .store-item-name { font-size: 14px; font-weight: 900; color: var(--gold-bright); }
+    .store-item-stock { font-size: 11px; color: var(--text-muted); }
+    .store-item-desc { font-size: 12px; color: var(--text-light); }
+    .store-item-pen { font-size: 11px; color: #f4a79b; }
+    .btn-buy-item {
       width: 100%;
-      min-height: 36px;
-      border-radius: 6px;
-      border: 1px solid var(--gold);
-      background: var(--gold);
-      color: #1a1407;
-      font-weight: 800;
-      font-size: 13px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold-bright);
+      background: linear-gradient(180deg, #ecc368, #a57421);
+      color: #1c1306;
+      font-size: 14px;
+      font-weight: 900;
       cursor: pointer;
     }
 
-    .buy-btn:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-
-    /* Simple Item / Joker Pause Banner */
-    .banner-box {
+    .cutscene-stage, .modal-box {
       width: 100%;
-      max-width: 360px;
-      background: #1c2028;
-      border: 2px solid var(--gold);
-      border-radius: 12px;
-      padding: 20px 16px;
+      max-width: 385px;
+      padding: 22px 18px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #2d1e1b, #17100f);
+      border: 2.5px solid var(--gold-bright);
+      box-shadow: var(--shadow-heavy);
       text-align: center;
     }
-
-    .banner-box.danger {
-      border-color: var(--red);
-      background: #2c1515;
-    }
-
-    .banner-title {
-      font-size: 20px;
-      font-weight: 900;
-      color: var(--gold);
-      margin-bottom: 6px;
-    }
-
-    .banner-box.danger .banner-title {
-      color: #ff8e88;
-    }
-
-    .banner-msg {
+    .cutscene-stage.joker-stage { background: linear-gradient(180deg, #47141c, #1a080c); border-color: #e85d6c; }
+    .cutscene-stage.explode-stage { background: linear-gradient(180deg, #5e1d15, #1d0b09); border-color: #ff8e6e; }
+    .cutscene-visual { width: 132px; height: 118px; margin: 0 auto 10px; display: grid; place-items: center; }
+    .cutscene-visual svg { width: 100%; height: 100%; }
+    .cutscene-title, .modal-title { margin: 0 0 8px; font-size: 22px; font-weight: 900; color: var(--gold-bright); }
+    .cutscene-desc, .modal-body { margin: 0 0 14px; font-size: 16px; color: var(--text-light); }
+    .cutscene-pause-note { font-size: 13px; color: var(--text-muted); }
+    .modal-actions { display: flex; gap: 10px; }
+    .confirm-id-pill {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(15, 11, 11, 0.85);
+      border: 1px solid var(--gold-mid);
+      color: var(--gold-bright);
       font-size: 15px;
-      margin-bottom: 8px;
+      font-weight: 800;
     }
+    .rules-list { text-align: left; padding-left: 18px; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
 
-    .banner-sub {
-      font-size: 12px;
-      color: var(--muted);
+    /* Result Screen */
+    .result-name { margin: 10px 0 12px; font-size: 28px; font-weight: 900; }
+    .result-grade-crest {
+      margin: 0 auto 14px;
+      padding: 16px 14px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #4b241d 0%, #22110e 100%);
+      border: 3px solid var(--gold-bright);
     }
-
-    /* Result Stats */
-    .result-grade {
-      font-size: 46px;
-      font-weight: 900;
-      color: var(--gold);
-      margin: 6px 0 12px;
+    .crest-caption { display: block; font-size: 13px; font-weight: 800; color: var(--text-muted); }
+    .result-tier-name { font-size: 46px; font-weight: 900; line-height: 1.1; color: var(--gold-bright); margin: 4px 0 2px; }
+    .result-grade-sub { font-size: 18px; font-weight: 900; color: #ffe8b0; }
+    .result-score-row { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .result-stat-box {
+      padding: 11px;
+      border-radius: 12px;
+      background: rgba(14, 11, 12, 0.82);
+      border: 1.5px solid var(--gold-deep);
     }
-
-    .result-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    .stat-label { display: block; font-size: 13px; color: var(--text-muted); }
+    .stat-value { font-size: 23px; font-weight: 900; color: var(--gold-bright); }
+    .result-staff-notice { margin: 0 0 10px; font-size: 18px; font-weight: 900; color: #ffe399; }
+    .anti-screenshot-bar {
+      display: flex;
+      align-items: center;
       gap: 8px;
-      margin-bottom: 16px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: #110d0f;
+      border: 1.5px solid var(--gold-deep);
+      margin-bottom: 12px;
     }
-
-    .stat-box {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #171a20;
-      padding: 10px;
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #4e1513;
+      border: 1px solid #df5950;
+      color: #ffe8e6;
+      font-size: 11px;
+      font-weight: 900;
     }
-
-    .stat-box span { display: block; font-size: 12px; color: var(--muted); }
-    .stat-box strong { font-size: 20px; color: var(--text); }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff473d;
+      animation: livePulse 0.9s ease-in-out infinite;
+    }
+    @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .live-clock { font-family: 'Courier New', monospace; font-size: 16px; font-weight: 900; min-width: 92px; }
+    .moving-track { position: relative; flex: 1; height: 10px; border-radius: 999px; background: #241b1c; overflow: hidden; }
+    .moving-beacon {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 36%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--crimson), var(--gold-bright), var(--crimson));
+      animation: beaconSlide 1.8s ease-in-out infinite alternate;
+    }
+    @keyframes beaconSlide { from { left: 0%; } to { left: 64%; } }
+    .rotating-seal {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--gold-mid);
+      color: #1a1104;
+      font-size: 13px;
+      font-weight: 900;
+      animation: sealSpin 2.6s linear infinite;
+    }
+    @keyframes sealSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .proto-reset-link {
+      background: transparent;
+      border: 1px dashed rgba(200,154,62,0.5);
+      color: var(--text-muted);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      width: 100%;
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <!-- START SCREEN -->
-    <section id="view-start" class="card-box">
-      <h1>GROUND 하이로우</h1>
-      <p class="sub">v1.4 단일 파일 프로토타입 · 서버 없이 즉시 플레이</p>
-      <div class="stack">
-        <button id="btn-start-main" class="btn btn-gold" type="button">본게임 시작 (아이템·STORE·조커 ON)</button>
-        <button id="btn-start-practice" class="btn" type="button">연습 모드 시작 (아이템·STORE·조커 OFF)</button>
-      </div>
-      <p class="sub" style="margin-top:14px;margin-bottom:0">
-        조작: <strong>← LOW</strong> · <strong>Space CASH OUT</strong> · <strong>→ HIGH</strong>
-      </p>
-    </section>
-
-    <!-- GAMEPLAY SCREEN -->
-    <section id="view-game" class="game-shell hidden">
-      <div class="top-bar">
-        <span id="mode-tag" class="mode-tag">본게임</span>
-        <div class="top-actions">
-          <button id="btn-test-tickets" class="btn-tiny test" type="button">[테스트: 티켓+40]</button>
-          <button id="btn-quit" class="btn-tiny" type="button">처음으로</button>
+  <div id="app" class="app-root">
+    <div class="mobile-frame">
+      <header class="mobile-topbar">
+        <div class="topbar-brand">
+          <span class="topbar-booth">GROUND</span>
+          <span>·</span>
+          <span class="topbar-club">PROTOTYPE</span>
         </div>
-      </div>
+        <div class="topbar-right">
+          <button id="btn-proto-tickets" class="btn-proto-ticket hidden" type="button" title="프로토타입 테스트용 티켓 지급">+40🎟️</button>
+          <button id="mute-btn" class="mute-btn" type="button" aria-label="사운드 켜기/끄기"><span id="mute-icon">🔊</span></button>
+        </div>
+      </header>
 
-      <!-- Top-Left: VAULT -->
-      <div id="box-vault" class="box-vault">
-        <span class="box-label">VAULT (금고)</span>
-        <div id="vault-score" class="vault-score">0</div>
-        <div id="vault-status" class="vault-status">대기</div>
-      </div>
+      <!-- FIRST SCREEN -->
+      <section id="screen-first" class="screen active" aria-label="시작 화면">
+        <div class="table-plaque">
+          <div class="ornate-corner tl"></div><div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div><div class="ornate-corner br"></div>
+          <div class="brand-badges">
+            <span class="badge-gold">BOOTH · GROUND</span>
+            <span class="badge-crimson">CODRISM</span>
+          </div>
+          <div id="hero-emblem" class="hero-emblem"></div>
+          <h1 class="hero-title">GROUND 하이로우</h1>
+          <p class="hero-notice">참가비를 내고 학번으로 시작해요.<br />본게임 전에 연습을 최대 5번 할 수 있어요.</p>
+          <button id="btn-first-start" class="btn-primary btn-gold-3d" type="button">시작하기</button>
+        </div>
+      </section>
 
-      <!-- Top-Right: TIMER -->
-      <div id="box-timer" class="box-timer">
-        <div id="timer-digits" class="timer-digits">00:30</div>
-        <div id="timer-state" class="timer-state">1.0x</div>
-      </div>
-
-      <!-- Center: TABLE + POT -->
-      <div class="box-table">
-        <div class="table-main">
-          <div class="table-meta-row" id="meta-row">
-            <span id="streak-tag" class="tag gold">연승 0 · x1.0</span>
-            <span id="joker-tag" class="tag danger hidden">조커 0%</span>
+      <!-- ENTRY SCREEN -->
+      <section id="screen-entry" class="screen" aria-label="학번 및 입장 코드 입력">
+        <div class="table-plaque entry-plaque">
+          <div class="ornate-corner tl"></div><div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div><div class="ornate-corner br"></div>
+          <div class="screen-header-row">
+            <button id="btn-entry-back" class="btn-ghost-sm" type="button">← 처음</button>
+            <span class="badge-gold">학번 · 입장 코드</span>
           </div>
 
-          <div id="playing-card" class="playing-card">
-            <div class="card-corner tl"><span class="rk">8</span><span class="st">♠</span></div>
-            <div class="card-center">♠</div>
-            <div class="card-corner br"><span class="rk">8</span><span class="st">♠</span></div>
+          <form id="entry-form" class="entry-form" novalidate>
+            <div class="field-group">
+              <label class="field-label">학년 (1~3)</label>
+              <div id="grade-buttons" class="grade-grid"></div>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field-group">
+                <label class="field-label" for="select-class">반 (1~10)</label>
+                <select id="select-class" class="field-select"></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="select-number">번호 (1~35)</label>
+                <select id="select-number" class="field-select"></select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-name">이름 (한글·영문 1~10자)</label>
+              <input id="input-name" class="field-input" type="text" maxlength="10" autocomplete="off" placeholder="예: 김은주" />
+            </div>
+
+            <div class="field-group">
+              <div class="proto-code-hint">
+                <label class="field-label" for="input-entry-code">입장 코드</label>
+                <span>프로토타입 기본 코드: <code>GROUND</code></span>
+              </div>
+              <input id="input-entry-code" class="field-input" type="text" maxlength="24" autocomplete="off" value="GROUND" placeholder="입장 코드 입력" />
+            </div>
+
+            <div class="id-preview-box">
+              <span class="preview-caption">표시명</span>
+              <strong id="entry-preview-text" class="preview-value">10101_</strong>
+            </div>
+
+            <div id="entry-error" class="alert-box hidden" role="alert"></div>
+            <button class="btn-primary btn-gold-3d" type="submit">입력 확인</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- WAITING SCREEN -->
+      <section id="screen-waiting" class="screen" aria-label="대기 화면">
+        <div class="table-plaque">
+          <div class="ornate-corner tl"></div><div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div><div class="ornate-corner br"></div>
+          <div class="brand-badges">
+            <span class="badge-gold">GROUND</span>
+            <span class="badge-crimson">대기실</span>
+          </div>
+          <div class="player-id-banner">
+            <span class="id-caption">참가자 표시명</span>
+            <div id="waiting-display-name" class="id-big">10506_김은주</div>
+          </div>
+          <div class="practice-meter">
+            <span class="meter-label">연습 남은 횟수</span>
+            <strong id="waiting-practice-count" class="meter-value">5/5</strong>
+          </div>
+          <div class="waiting-rules-hint">
+            본게임에서는 상점·아이템 8종·조커 함정이 활성화돼요.<br />
+            연습 모드에서는 아이템·상점·조커 없이 기본 규칙을 익혀요.
+          </div>
+          <div class="waiting-actions">
+            <button id="btn-start-practice" class="btn-secondary btn-wood-3d" type="button">연습하기</button>
+            <button id="btn-start-main" class="btn-primary btn-gold-3d" type="button">본게임 시작</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GAME SCREEN -->
+      <section id="screen-game" class="screen screen-tabletop" aria-label="하이로우 테이블">
+        <div class="tabletop-stage">
+          <div id="practice-top-bar" class="practice-top-bar hidden">
+            <span id="practice-badge-top">연습 1/5</span>
+            <span class="practice-warn-text">아이템 · STORE · 조커 비활성</span>
           </div>
 
-          <div class="table-meta-row" id="effects-row"></div>
-        </div>
-
-        <div id="box-pot" class="box-pot">
-          <span class="box-label">POT</span>
-          <div>
-            <div id="pot-num" class="pot-num">100</div>
-            <div id="pot-sub" class="pot-sub">기본 100</div>
+          <div class="prop-hud-center">
+            <div class="hud-player-row">
+              <span id="hud-display-name" class="hud-name">10506_김은주</span>
+              <span id="hud-mode-pill" class="hud-mode-pill">본게임</span>
+            </div>
+            <div id="hud-effects-row" class="hud-effects-row"></div>
           </div>
-          <span id="pot-extra" class="box-label">저축 +0</span>
+
+          <div id="prop-safe" class="prop-safe">
+            <div id="safe-svg-wrap" class="safe-svg-wrap"></div>
+            <div class="safe-readout">
+              <span class="prop-label">VAULT · 금고</span>
+              <strong id="vault-value" class="vault-num">0</strong>
+            </div>
+            <div id="safe-float-layer" class="float-layer"></div>
+          </div>
+
+          <div id="prop-timer" class="prop-timer">
+            <div class="timer-pedestal">
+              <div id="timer-chassis" class="timer-chassis">
+                <div class="timer-bezel">
+                  <div id="timer-digits" class="timer-digits">00:30</div>
+                </div>
+                <div id="timer-frost-overlay" class="timer-frost-overlay hidden"></div>
+                <div id="timer-rate-badge" class="timer-rate-badge hidden">0.5x</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="wood-table">
+            <div class="table-corner tl" id="tc-tl"></div>
+            <div class="table-corner tr" id="tc-tr"></div>
+            <div class="table-corner bl" id="tc-bl"></div>
+            <div class="table-corner br" id="tc-br"></div>
+            <div class="table-inner-felt">
+              <div class="table-wood-planks">
+                <div id="practice-table-badge" class="practice-table-badge hidden">연습 1/5</div>
+                <div id="phone-hint-strip" class="phone-hint-strip hidden"></div>
+
+                <div class="card-arena">
+                  <div class="deck-stack" aria-hidden="true">
+                    <div class="deck-card back-3"></div>
+                    <div class="deck-card back-2"></div>
+                    <div class="deck-card back-top"><div class="card-back-ornament"></div></div>
+                  </div>
+                  <div class="active-card-slot">
+                    <div id="current-card" class="playing-card">
+                      <div class="card-corner top-left"><span class="c-rank">8</span><span class="c-suit">♠</span></div>
+                      <div class="card-center-suit">♠</div>
+                      <div class="card-corner bottom-right"><span class="c-rank">8</span><span class="c-suit">♠</span></div>
+                    </div>
+                    <div id="outcome-banner" class="outcome-banner hidden"></div>
+                  </div>
+                </div>
+
+                <div class="streak-strip">
+                  <span id="streak-pill" class="streak-pill">연승 0 · ×1.0</span>
+                  <span id="joker-warn-pill" class="joker-warn-pill hidden">🃏 조커 0%</span>
+                </div>
+
+                <div id="pot-zone" class="pot-zone">
+                  <div class="pot-frame-label">POT</div>
+                  <div id="pot-chips-visual" class="pot-chips-visual"></div>
+                  <div id="pot-value" class="pot-value">100</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button id="prop-store" class="prop-store" type="button" aria-label="상점 열기">
+            <div id="store-svg-wrap" class="store-svg-wrap"></div>
+            <div id="store-ticket-badge" class="store-ticket-badge">🎟️ <span id="ticket-count">0</span></div>
+            <div id="store-disabled-tag" class="store-disabled-tag hidden">연습 불가</div>
+          </button>
+
+          <div class="prop-item-bar">
+            <div class="item-bar-header">
+              <span>아이템 바 (1회 뽑기당 1개)</span>
+              <span id="item-used-indicator" class="item-used-indicator hidden">이번 턴 사용됨</span>
+            </div>
+            <div id="item-slots" class="item-slots"></div>
+            <div id="item-bar-disabled-tag" class="item-bar-disabled-tag hidden">연습 모드 · 아이템 비활성</div>
+          </div>
+
+          <div class="controls-bar">
+            <button id="btn-low" class="ctrl-btn ctrl-low" type="button">
+              <span class="ctrl-main">▼ LOW</span>
+              <span id="low-preview" class="ctrl-sub">+50 (×1.0)</span>
+            </button>
+            <button id="btn-cashout" class="ctrl-btn ctrl-cashout" type="button">
+              <span class="ctrl-main">CASH OUT</span>
+              <span id="cashout-sub" class="ctrl-sub">금고 저장</span>
+            </button>
+            <button id="btn-high" class="ctrl-btn ctrl-high" type="button">
+              <span class="ctrl-main">▲ HIGH</span>
+              <span id="high-preview" class="ctrl-sub">+50 (×1.0)</span>
+            </button>
+          </div>
         </div>
-      </div>
 
-      <!-- Bottom-Left: STORE Button -->
-      <button id="btn-store" class="box-store" type="button">
-        <strong>STORE</strong>
-        <span id="store-tickets">티켓: 0</span>
-      </button>
-
-      <!-- Bottom-Center: 3-Slot Item Bar -->
-      <div class="box-slots">
-        <div class="slots-head">
-          <span>아이템 슬롯 (카드당 1회)</span>
-          <span id="slot-status"></span>
+        <!-- STORE OVERLAY -->
+        <div id="store-overlay" class="store-overlay hidden" role="dialog" aria-modal="true">
+          <div class="store-interior">
+            <div class="store-top-bar">
+              <div class="store-title-wrap">
+                <span class="store-sign">STORE</span>
+                <span id="store-rate-pill" class="store-slow-pill">⏱️ 0.5x 감속 중</span>
+              </div>
+              <div class="store-stats">
+                <span id="store-timer-readout" class="store-timer-readout">00:30</span>
+                <span class="store-tickets-readout">🎟️ <strong id="store-ticket-count">0</strong></span>
+              </div>
+            </div>
+            <div class="store-slots-info">
+              <span>보유 슬롯: <strong id="store-slot-count">0/3</strong></span>
+              <span id="store-feedback" class="store-feedback"></span>
+            </div>
+            <div id="store-grid" class="store-grid"></div>
+            <button id="btn-store-exit" class="btn-primary btn-gold-3d" type="button">테이블로 돌아가기</button>
+          </div>
         </div>
-        <div id="slots-grid" class="slots-grid">
-          <button class="slot-btn" data-slot="0" type="button">[슬롯1]</button>
-          <button class="slot-btn" data-slot="1" type="button">[슬롯2]</button>
-          <button class="slot-btn" data-slot="2" type="button">[슬롯3]</button>
+
+        <!-- CUTSCENE OVERLAY -->
+        <div id="cutscene-overlay" class="cutscene-overlay hidden" aria-live="assertive">
+          <div id="cutscene-stage" class="cutscene-stage"></div>
         </div>
-      </div>
+      </section>
 
-      <!-- Controls -->
-      <div class="box-controls">
-        <button id="btn-low" class="ctrl ctrl-low" type="button">
-          <span class="main-lbl">▼ LOW</span>
-          <span id="low-sub" class="sub-lbl">+50 (x1.0)</span>
-        </button>
-        <button id="btn-cashout" class="ctrl ctrl-cash" type="button">
-          <span class="main-lbl">CASH OUT</span>
-          <span id="cash-sub" class="sub-lbl">금고 저장</span>
-        </button>
-        <button id="btn-high" class="ctrl ctrl-high" type="button">
-          <span class="main-lbl">▲ HIGH</span>
-          <span id="high-sub" class="sub-lbl">+50 (x1.0)</span>
-        </button>
-      </div>
+      <!-- RESULT SCREEN -->
+      <section id="screen-result" class="screen" aria-label="결과 화면">
+        <div class="table-plaque">
+          <div class="ornate-corner tl"></div><div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div><div class="ornate-corner br"></div>
+          <div id="result-mode-badge" class="badge-gold">본게임 최종 결과</div>
+          <div id="result-display-name" class="result-name">10506_김은주</div>
+          <div class="result-grade-crest">
+            <span class="crest-caption">최종 등급</span>
+            <div id="result-tier-name" class="result-tier-name">마스터</div>
+            <div id="result-grade" class="result-grade-sub">8등급 · 마스터</div>
+          </div>
+          <div class="result-score-row">
+            <div class="result-stat-box">
+              <span class="stat-label">최종 점수 (금고)</span>
+              <strong id="result-score" class="stat-value">0점</strong>
+            </div>
+            <div class="result-stat-box">
+              <span class="stat-label">최대 연승</span>
+              <strong id="result-max-streak" class="stat-value">0연승</strong>
+            </div>
+          </div>
 
-      <div id="event-log" class="event-log">카드를 보고 HIGH 또는 LOW를 선택하세요.</div>
-    </section>
+          <div id="result-main-footer">
+            <p class="result-staff-notice">담당자에게 이 화면을 보여 주세요</p>
+            <div class="anti-screenshot-bar">
+              <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+              <span id="live-clock" class="live-clock">00:00:00.0</span>
+              <div class="moving-track"><div class="moving-beacon"></div></div>
+              <span class="rotating-seal">♠</span>
+            </div>
+            <button id="btn-proto-new" class="proto-reset-link" type="button">[프로토타입] 새 참가자로 처음부터 다시 테스트</button>
+          </div>
 
-    <!-- RESULT SCREEN -->
-    <section id="view-result" class="card-box hidden">
-      <div id="result-mode" class="sub" style="margin-bottom:4px">본게임 결과</div>
-      <div id="result-grade" class="result-grade">1등급</div>
-      <div class="result-grid">
-        <div class="stat-box"><span>최종 점수 (금고)</span><strong id="result-score">0점</strong></div>
-        <div class="stat-box"><span>최대 연승</span><strong id="result-streak">0연승</strong></div>
-      </div>
-      <div class="stack">
-        <button id="btn-retry" class="btn btn-gold" type="button">다시 하기</button>
-        <button id="btn-result-home" class="btn" type="button">모드 선택으로</button>
-      </div>
-    </section>
-  </div>
-
-  <!-- STORE MODAL -->
-  <div id="store-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="STORE">
-    <div class="modal">
-      <div class="modal-head">
-        <strong>STORE (타이머 0.5x 감속 중)</strong>
-        <span>남은 시간 <strong id="store-timer" style="color:var(--red)">00:30</strong> · 티켓 <strong id="store-ticket-num" style="color:var(--gold)">0</strong></span>
-      </div>
-      <div id="store-slot-info" style="font-size:12px;color:var(--muted)">보유 슬롯: 0/3</div>
-      <div id="store-list" class="store-list"></div>
-      <button id="btn-store-close" class="btn btn-gold" type="button">테이블로 돌아가기</button>
+          <div id="result-practice-footer" class="hidden">
+            <p style="margin:0 0 12px;color:var(--text-muted)">연습 결과는 지급 목록에 기록되지 않아요.</p>
+            <button id="btn-practice-return" class="btn-primary btn-gold-3d" type="button">대기 화면으로 돌아가기</button>
+          </div>
+        </div>
+      </section>
     </div>
-  </div>
 
-  <!-- ITEM / JOKER PAUSE BANNER -->
-  <div id="banner-overlay" class="overlay hidden" aria-live="assertive">
-    <div id="banner-box" class="banner-box">
-      <div id="banner-title" class="banner-title">아이템</div>
-      <div id="banner-msg" class="banner-msg"></div>
-      <div class="banner-sub">연출 중 타이머 일시 정지</div>
+    <!-- MODAL -->
+    <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-box">
+        <h2 id="modal-title" class="modal-title">확인</h2>
+        <div id="modal-body" class="modal-body"></div>
+        <div id="modal-actions" class="modal-actions"></div>
+      </div>
     </div>
   </div>
 
@@ -800,30 +1387,113 @@
     (() => {
       'use strict';
 
+      const DEFAULT_ENTRY_CODE = 'GROUND';
       const BASE_POT = 100;
       const DURATION_MS = 30_000;
+      const MAX_PRACTICE = 5;
       const SUITS = ['♠', '♥', '♦', '♣'];
-      const JOKER_STEP = 0.02;
-      const JOKER_MAX = 0.50;
 
-      const ITEMS = {
-        ice:        { id: 'ice',        name: '얼음',               price: 10, max: 1, desc: '타이머 5초 정지', pen: '패널티 없음' },
-        battery:    { id: 'battery',    name: '배터리',             price: 10, max: 1, desc: '+10초 즉시 추가 (30초 초과 가능)', pen: '패널티 없음' },
-        dynamite:   { id: 'dynamite',   name: '불붙은 다이너마이트', price: 10, max: 1, desc: '50% -7초 / 50% 7초 정지', pen: '폭발 시 -7초' },
-        black_dice: { id: 'black_dice', name: '검은 주사위',        price: 10, max: 3, desc: '1~6 눈만큼 즉시 연승 점프', pen: '2연승 전 CASH OUT 잠금 (실패/PUSH 시 금고 -60%)' },
-        old_phone:  { id: 'old_phone',  name: '낡은 전화기',        price: 10, max: 5, desc: '1~5장 뒤 카드 구간(2~8 / 9~A) 예고', pen: '패널티 없음' },
-        gold_chip:  { id: 'gold_chip',  name: '금도금 칩',          price: 10, max: 1, desc: '다음 승리 증가량 2배', pen: '패배 시 판돈 + 금고 50% 손실' },
-        rusty_coin: { id: 'rusty_coin', name: '녹슨 동전',          price: 10, max: 1, desc: '40% 5초 승률 90% / 60% 5초 패율 90%', pen: '실패 시 5초 패율 90%' },
-        lottery:    { id: 'lottery',    name: '복권',               price: 40, max: 1, desc: '300~700점(50단위) 즉시 금고 적립', pen: '패널티 없음' },
+      const GRADE_TIERS = {
+        1: '아이언',
+        2: '브론즈',
+        3: '실버',
+        4: '골드',
+        5: '플래티넘',
+        6: '에메랄드',
+        7: '다이아몬드',
+        8: '마스터',
+        9: '그랜드마스터',
+        10: '챌린저',
       };
-      const ITEM_IDS = Object.keys(ITEMS);
 
       const GRADE_BANDS = [
         [1, 0, 0], [2, 1, 199], [3, 200, 399], [4, 400, 599], [5, 600, 799],
         [6, 800, 999], [7, 1000, 1299], [8, 1300, 1599], [9, 1600, 1999], [10, 2000, Infinity],
       ];
 
+      const ITEMS = {
+        ice:        { id: 'ice',        name: '얼음',               price: 10, max: 1, ms: 1400, desc: '5초 동안 타이머 완전 정지 (중첩 합산)', pen: '패널티 없음' },
+        battery:    { id: 'battery',    name: '배터리',             price: 10, max: 1, ms: 1400, desc: '즉시 +10초 추가 (30초 초과 가능)', pen: '패널티 없음' },
+        dynamite:   { id: 'dynamite',   name: '불붙은 다이너마이트', price: 10, max: 1, ms: 1600, desc: '50% 불발 7초 정지 / 50% 폭발 -7초', pen: '0초 도달 시 연출 후 즉시 종료' },
+        black_dice: { id: 'black_dice', name: '검은 주사위',        price: 10, max: 3, ms: 1500, desc: '1~6 눈만큼 다음 적중 시 연승 점프', pen: '2회 적중 전 잠금 (실패/PUSH 금고 -60%)' },
+        old_phone:  { id: 'old_phone',  name: '낡은 전화기',        price: 10, max: 5, ms: 1600, desc: '1~5번째 일반 카드 구간(2~8 / 9~A) 예지', pen: '패널티 없음 (조커 순번 제외)' },
+        gold_chip:  { id: 'gold_chip',  name: '금도금 칩',          price: 10, max: 1, ms: 1400, desc: '다음 적중 증가량 2배 (PUSH 시 이월)', pen: '틀리면 판돈 초기화 + 금고 -50%' },
+        rusty_coin: { id: 'rusty_coin', name: '녹슨 동전',          price: 10, max: 1, ms: 1500, desc: '앞면(40%) 5초 적중 90% / 뒷면(60%) 실패 90%', pen: '뒷면 시 5초 실패율 90%' },
+        lottery:    { id: 'lottery',    name: '복권',               price: 40, max: 1, ms: 1700, desc: '300~700점(50단위) 즉시 금고 추가', pen: '패널티 없음' },
+      };
+      const ITEM_IDS = Object.keys(ITEMS);
+
       const $ = (id) => document.getElementById(id);
+
+      // Compact WebAudio SFX
+      const sfx = {
+        ctx: null,
+        muted: false,
+        unlock() {
+          if (this.muted) return;
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!this.ctx) this.ctx = new Ctx();
+          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        },
+        tone(f, d = 0.11, t = 'triangle', v = 0.12, delay = 0) {
+          if (this.muted) return;
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = t;
+          o.frequency.setValueAtTime(f, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(v, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+          o.connect(g);
+          g.connect(this.ctx.destination);
+          o.start(now);
+          o.stop(now + d + 0.02);
+        },
+      };
+
+      // Inline 3D SVGs
+      const HERO_SVG = `<svg viewBox="0 0 180 110"><rect x="34" y="16" width="54" height="76" rx="8" fill="#f7f2e5" stroke="#c89b42" stroke-width="2" transform="rotate(-12 61 54)"/><text x="50" y="54" font-size="22" font-weight="900" fill="#1b1c20" transform="rotate(-12 61 54)">A</text><text x="53" y="76" font-size="24" fill="#1b1c20" transform="rotate(-12 61 54)">♠</text><rect x="92" y="16" width="54" height="76" rx="8" fill="#ffffff" stroke="#e4bc63" stroke-width="2.2" transform="rotate(10 119 54)"/><text x="108" y="50" font-size="22" font-weight="900" fill="#c9342b" transform="rotate(10 119 54)">K</text><text x="111" y="74" font-size="24" fill="#c9342b" transform="rotate(10 119 54)">♥</text><circle cx="90" cy="84" r="16" fill="#d9ad4e" stroke="#5b3d0d" stroke-width="2"/><text x="90" y="89" text-anchor="middle" font-size="13" font-weight="900" fill="#2b1b05">G</text></svg>`;
+      const CORNER_SVG = `<svg viewBox="0 0 40 40"><path d="M2,36 L2,8 Q2,2 8,2 L36,2 L36,10 Q18,10 14,14 Q10,18 10,36 Z" fill="#d4a345" stroke="#4c330c" stroke-width="1.5"/></svg>`;
+      const SAFE_SVG = `<svg viewBox="0 0 120 115"><ellipse cx="60" cy="105" rx="48" ry="8" fill="rgba(0,0,0,0.55)"/><polygon points="22,22 52,8 102,18 76,34" fill="#b7c2cc" stroke="#48505a" stroke-width="1.5"/><polygon points="76,34 102,18 102,84 76,100" fill="#737d87" stroke="#3e454e" stroke-width="1.5"/><rect x="20" y="22" width="58" height="78" rx="5" fill="#4e5760" stroke="#343b42" stroke-width="2"/><rect class="safe-gold-beam" x="27" y="30" width="44" height="62" rx="3" fill="#f5c953"/><g class="safe-door-group"><rect x="25" y="28" width="48" height="66" rx="4" fill="#9aa5b0" stroke="#3b434b" stroke-width="2"/><g class="safe-wheel-group"><circle cx="49" cy="61" r="15" fill="none" stroke="#1e2227" stroke-width="5"/><circle cx="49" cy="61" r="15" fill="none" stroke="#c89b42" stroke-width="1.5"/><line x1="49" y1="45" x2="49" y2="77" stroke="#22262b" stroke-width="3.5"/><line x1="33" y1="61" x2="65" y2="61" stroke="#22262b" stroke-width="3.5"/><circle cx="49" cy="61" r="5" fill="#e8be5e" stroke="#4f350c" stroke-width="1.5"/></g></g></svg>`;
+      const STORE_SVG = `<svg viewBox="0 0 140 116"><ellipse cx="70" cy="108" rx="56" ry="7" fill="rgba(0,0,0,0.55)"/><rect x="26" y="48" width="88" height="54" rx="4" fill="#bfa886" stroke="#4c331c" stroke-width="2"/><rect x="32" y="64" width="15" height="19" rx="2" fill="#ffd87a" stroke="#543318" stroke-width="2"/><rect x="60" y="72" width="18" height="30" rx="2" fill="#6b4222" stroke="#3f240f" stroke-width="2"/><rect x="83" y="72" width="22" height="16" rx="2" fill="#ffd87a" stroke="#4c3018" stroke-width="2"/><polygon points="14,54 70,12 126,54" fill="#9e5a24" stroke="#4a270d" stroke-width="2.5"/><rect x="40" y="38" width="60" height="20" rx="4" fill="#6e231f" stroke="#e3bc68" stroke-width="2"/><text x="70" y="53" text-anchor="middle" font-size="13" font-weight="900" fill="#fff1ca">STORE</text></svg>`;
+
+      function itemSvg(id) {
+        const map = {
+          ice: `<svg viewBox="0 0 64 64"><polygon points="32,6 56,18 56,44 32,58 8,44 8,18" fill="#8fd4f5" stroke="#dff6ff" stroke-width="2.5"/></svg>`,
+          battery: `<svg viewBox="0 0 64 64"><rect x="24" y="6" width="16" height="6" rx="2" fill="#d0d6dc"/><rect x="16" y="12" width="32" height="46" rx="5" fill="#1e2228" stroke="#7d8690" stroke-width="2"/><rect x="18" y="14" width="28" height="16" rx="3" fill="#cc3228"/><path d="M35,24 L25,38 L32,38 L29,51 L41,35 L34,35 Z" fill="#f7d36a"/></svg>`,
+          dynamite: `<svg viewBox="0 0 64 64"><rect x="17" y="20" width="10" height="36" rx="3" fill="#c93128"/><rect x="27" y="18" width="10" height="38" rx="3" fill="#df3d33"/><rect x="37" y="20" width="10" height="36" rx="3" fill="#b82b23"/><circle cx="45" cy="11" r="6" fill="#ffd95e"/></svg>`,
+          black_dice: `<svg viewBox="0 0 64 64"><rect x="10" y="10" width="44" height="44" rx="10" fill="#181a1f" stroke="#c89b42" stroke-width="2.5"/><circle cx="22" cy="22" r="4" fill="#f3cf72"/><circle cx="32" cy="32" r="4" fill="#f3cf72"/><circle cx="42" cy="42" r="4" fill="#f3cf72"/></svg>`,
+          old_phone: `<svg viewBox="0 0 64 64"><rect x="44" y="4" width="5" height="14" rx="2" fill="#596068"/><rect x="18" y="10" width="28" height="48" rx="5" fill="#7c858e" stroke="#3e444b" stroke-width="2"/><rect x="22" y="15" width="20" height="15" rx="2" fill="#92ab8c"/></svg>`,
+          gold_chip: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#e8be59" stroke="#785110" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="23" font-weight="900" fill="#4f3106">2</text></svg>`,
+          rusty_coin: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#a8673f" stroke="#4d3221" stroke-width="3"/><text x="32" y="39" text-anchor="middle" font-size="18" font-weight="900" fill="#ffe5a3">동전</text></svg>`,
+          lottery: `<svg viewBox="0 0 64 64"><rect x="6" y="14" width="52" height="36" rx="5" fill="#f5d988" stroke="#855a14" stroke-width="2.5"/><rect x="13" y="25" width="38" height="17" rx="3" fill="#aeb7c0"/></svg>`,
+          joker: `<svg viewBox="0 0 80 104"><rect x="6" y="6" width="68" height="92" rx="9" fill="#fdf6e7" stroke="#c9323e" stroke-width="3"/><circle cx="40" cy="54" r="18" fill="#fff" stroke="#2a2426" stroke-width="2"/><circle cx="40" cy="56" r="4" fill="#d92b3a"/><text x="40" y="90" text-anchor="middle" font-size="12" font-weight="900" fill="#9c1b29">JOKER</text></svg>`,
+        };
+        return map[id] || '';
+      }
+
+      function potChipsSvg(pot, goldChip) {
+        const extra = Math.max(0, pot - 100);
+        const count = Math.min(10, 2 + Math.floor(extra / 75));
+        let stacks = '';
+        for (let i = 0; i < count; i++) {
+          const y = 96 - i * 6;
+          stacks += `<ellipse cx="44" cy="${y + 2.5}" rx="15" ry="5" fill="#8f6216"/><ellipse cx="44" cy="${y}" rx="15" ry="5" fill="#f1cd70" stroke="#a67521" stroke-width="1"/>`;
+        }
+        const redCount = Math.min(7, 1 + Math.floor(extra / 150));
+        for (let i = 0; i < redCount; i++) {
+          const y = 98 - i * 6.2;
+          stacks += `<ellipse cx="74" cy="${y + 2.5}" rx="14" ry="5" fill="#6e1713"/><ellipse cx="74" cy="${y}" rx="14" ry="5" fill="#c7392f" stroke="#f7ece4" stroke-width="1" stroke-dasharray="4 3"/>`;
+        }
+        if (goldChip) {
+          stacks += `<circle cx="58" cy="28" r="17" fill="#f6d57a" stroke="#7c5310" stroke-width="2"/><text x="58" y="34" text-anchor="middle" font-size="18" font-weight="900" fill="#4f3105">2</text>`;
+        }
+        return `<svg viewBox="0 0 116 112"><ellipse cx="58" cy="104" rx="45" ry="7" fill="rgba(0,0,0,0.45)"/>${stacks}</svg>`;
+      }
 
       // Unbiased Crypto RNG
       function randFloat() {
@@ -831,15 +1501,17 @@
         crypto.getRandomValues(buf);
         return buf[0] / 0x100000000;
       }
-
       function randInt(min, max) {
-        return min + Math.floor(randFloat() * (max - min + 1));
+        const range = max - min + 1;
+        if (range <= 1) return min;
+        const maxUint32 = 0xffffffff;
+        const limit = maxUint32 - ((maxUint32 + 1) % range);
+        const buf = new Uint32Array(1);
+        let x;
+        do { crypto.getRandomValues(buf); x = buf[0]; } while (x > limit);
+        return min + (x % range);
       }
-
-      function drawCard() {
-        return { rank: randInt(2, 14), suit: SUITS[randInt(0, 3)] };
-      }
-
+      function drawCard() { return { rank: randInt(2, 14), suit: SUITS[randInt(0, 3)] }; }
       function rankLabel(r) {
         if (r === 11) return 'J';
         if (r === 12) return 'Q';
@@ -847,11 +1519,12 @@
         if (r === 14) return 'A';
         return String(r);
       }
-
+      function escapeHtml(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
       function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
       function round1(v) { return Math.round((v + Number.EPSILON) * 10) / 10; }
       function round5(v) { return Math.round((v + Number.EPSILON) / 5) * 5; }
-
       function multM(s) {
         if (s <= 0) return 1;
         if (s === 1) return 1.5;
@@ -861,105 +1534,258 @@
         if (s === 5) return 10;
         return 10 + 5 * (s - 5);
       }
-
-      function choiceAllowed(rank, choice) {
-        return choice === 'HIGH' ? rank < 14 : rank > 2;
-      }
-
+      function choiceAllowed(rank, choice) { return choice === 'HIGH' ? rank < 14 : rank > 2; }
       function difficulty(rank, choice) {
         if (!choiceAllowed(rank, choice)) return 0;
         const p = choice === 'HIGH' ? (14 - rank) / 12 : (rank - 2) / 12;
         return round1(clamp(0.5 / p, 0.5, 3));
       }
-
       function calcGain(rank, choice, streak, steps, dbl) {
         const d = difficulty(rank, choice);
-        const g = round5(BASE_POT * (multM(streak + steps) - multM(streak)) * d);
-        return dbl ? g * 2 : g;
+        const base = round5(BASE_POT * (multM(streak + steps) - multM(streak)) * d);
+        return dbl ? base * 2 : base;
       }
-
       function calcGrade(score) {
         const s = Math.max(0, Math.floor(score));
-        for (const [g, lo, hi] of GRADE_BANDS) {
-          if (s >= lo && s <= hi) return g;
+        for (const [gr, lo, hi] of GRADE_BANDS) {
+          if (s >= lo && s <= hi) return gr;
         }
         return 1;
       }
-
       function fmtClock(ms) {
         const sec = Math.max(0, Math.ceil(ms / 1000));
         return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
       }
 
-      let g = null;
-      let rafId = null;
-      let lastMode = 'MAIN';
+      // Closure-private phone commitments (never exposed globally!)
+      let secretPhoneCommits = {};
 
-      function startGame(mode) {
-        lastMode = mode;
-        stopLoop();
-        g = {
-          mode,
-          running: true,
-          remainingMs: DURATION_MS,
-          freezeMs: 0,
-          inStore: false,
-          paused: false,
-          lastFrame: performance.now(),
-          card: drawCard(),
-          pot: BASE_POT,
-          vault: 0,
-          streak: 0,
-          maxStreak: 0,
-          drawCount: 0,
-          tickets: 0,
-          inventory: [],
-          boughtCounts: {},
-          itemUsedThisDraw: false,
-          blackDicePending: 0,
-          diceLockWins: 0,
-          goldChip: false,
-          rustyCoin: null, // { face: 'HEADS'|'TAILS', remainingMs }
-          phoneCommits: {}, // { [drawIndex]: { rank, suit, band } }
-          phoneHints: [],
-          jokerProb: 0,
-          log: mode === 'MAIN'
-            ? '본게임 시작! 카드를 보고 HIGH / LOW를 선택하세요.'
-            : '연습 모드 시작! (아이템·STORE·조커 비활성)',
-          vaultMsg: '대기',
-        };
+      const proto = {
+        selectedGrade: 1,
+        entry: null, // { displayName, practiceUsed, mainDone }
+        game: null,
+        rafId: null,
+        liveClockId: null,
+      };
 
-        $('view-start').classList.add('hidden');
-        $('view-result').classList.add('hidden');
-        $('view-game').classList.remove('hidden');
-        $('store-overlay').classList.add('hidden');
-        $('banner-overlay').classList.add('hidden');
-        render();
-        loop();
+      function showScreen(id) {
+        document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+        $(id)?.classList.add('active');
+        $('btn-proto-tickets').classList.toggle('hidden', !(id === 'screen-game' && proto.game?.mode === 'MAIN'));
       }
 
-      function stopLoop() {
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
+      function openModal(title, html, actions) {
+        $('modal-title').textContent = title;
+        $('modal-body').innerHTML = html;
+        const wrap = $('modal-actions');
+        wrap.innerHTML = '';
+        for (const act of actions) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = act.primary ? 'btn-primary btn-gold-3d' : 'btn-secondary btn-wood-3d';
+          b.textContent = act.label;
+          b.addEventListener('click', () => {
+            $('modal-overlay').classList.add('hidden');
+            act.onClick?.();
+          });
+          wrap.appendChild(b);
+        }
+        $('modal-overlay').classList.remove('hidden');
+      }
+
+      function setupEntryInputs() {
+        const gradeWrap = $('grade-buttons');
+        gradeWrap.innerHTML = '';
+        for (let g = 1; g <= 3; g++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `grade-btn${g === proto.selectedGrade ? ' selected' : ''}`;
+          btn.textContent = `${g}학년`;
+          btn.addEventListener('click', () => {
+            sfx.unlock();
+            proto.selectedGrade = g;
+            gradeWrap.querySelectorAll('.grade-btn').forEach((el, i) => el.classList.toggle('selected', i + 1 === g));
+            updatePreview();
+          });
+          gradeWrap.appendChild(btn);
+        }
+        const cls = $('select-class');
+        cls.innerHTML = '';
+        for (let c = 1; c <= 10; c++) {
+          const o = document.createElement('option');
+          o.value = String(c);
+          o.textContent = `${c}반`;
+          cls.appendChild(o);
+        }
+        const num = $('select-number');
+        num.innerHTML = '';
+        for (let n = 1; n <= 35; n++) {
+          const o = document.createElement('option');
+          o.value = String(n);
+          o.textContent = `${n}번`;
+          num.appendChild(o);
+        }
+        cls.addEventListener('change', updatePreview);
+        num.addEventListener('change', updatePreview);
+        $('input-name').addEventListener('input', updatePreview);
+        updatePreview();
+      }
+
+      function updatePreview() {
+        const sid = `${proto.selectedGrade}${String($('select-class').value || 1).padStart(2, '0')}${String($('select-number').value || 1).padStart(2, '0')}`;
+        $('entry-preview-text').textContent = `${sid}_${($('input-name').value || '').trim()}`;
+      }
+
+      function submitEntry(e) {
+        e.preventDefault();
+        sfx.unlock();
+        const err = $('entry-error');
+        err.classList.add('hidden');
+
+        const g = proto.selectedGrade;
+        const c = Number($('select-class').value);
+        const n = Number($('select-number').value);
+        const name = ($('input-name').value || '').trim();
+        const code = ($('input-entry-code').value || '').trim();
+
+        if (!code) {
+          err.textContent = '담당자에게 안내받은 입장 코드를 입력해 주세요.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (code.toUpperCase() !== DEFAULT_ENTRY_CODE) {
+          err.textContent = '입장 코드가 올바르지 않아요. (프로토타입 기본 코드: GROUND)';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (!name || !/^[가-힣A-Za-z]{1,10}$/.test(name)) {
+          err.textContent = '이름은 한글 또는 영문 1~10자로 입력해 주세요 (특수문자·공백·이모지 불가).';
+          err.classList.remove('hidden');
+          return;
+        }
+
+        const sid = `${g}${String(c).padStart(2, '0')}${String(n).padStart(2, '0')}`;
+        const displayName = `${sid}_${name}`;
+
+        openModal(
+          '학번 · 이름 확인',
+          `<div><strong>${g}학년 ${c}반 ${n}번 ${escapeHtml(name)}</strong> 맞나요?</div><div class="confirm-id-pill">표시명: ${escapeHtml(displayName)}</div>`,
+          [
+            { label: '수정', primary: false },
+            {
+              label: '맞아요',
+              primary: true,
+              onClick: () => {
+                proto.entry = { studentId: sid, displayName, practiceUsed: 0, mainDone: false };
+                renderWaiting();
+              },
+            },
+          ]
+        );
+      }
+
+      function renderWaiting() {
+        if (!proto.entry) return showScreen('screen-first');
+        const rem = Math.max(0, MAX_PRACTICE - proto.entry.practiceUsed);
+        $('waiting-display-name').textContent = proto.entry.displayName;
+        $('waiting-practice-count').textContent = `${rem}/${MAX_PRACTICE}`;
+        $('btn-start-practice').disabled = rem <= 0;
+        showScreen('screen-waiting');
+      }
+
+      function startSession(mode) {
+        if (!proto.entry) return;
+        let practiceIndex = null;
+        if (mode === 'PRACTICE') {
+          if (proto.entry.practiceUsed >= MAX_PRACTICE) return;
+          proto.entry.practiceUsed += 1;
+          practiceIndex = proto.entry.practiceUsed;
+        } else {
+          proto.entry.mainDone = true;
+        }
+
+        const launch = () => {
+          stopLoop();
+          secretPhoneCommits = {};
+          proto.game = {
+            mode,
+            practiceIndex,
+            displayName: proto.entry.displayName,
+            running: true,
+            remainingMs: DURATION_MS,
+            freezeMs: 0,
+            inStore: false,
+            cutscenePaused: false,
+            lastFrame: performance.now(),
+            card: drawCard(),
+            pot: BASE_POT,
+            vault: 0,
+            streak: 0,
+            maxStreak: 0,
+            drawCount: 0,
+            normalDrawCount: 0,
+            tickets: 0,
+            inventory: [],
+            boughtCounts: {},
+            itemUsedThisDraw: false,
+            blackDicePending: 0,
+            diceLockWinsNeeded: 0,
+            goldChipActive: false,
+            rustyCoin: null,
+            phoneHints: [],
+            jokerProb: 0,
+            jokerTriggers: 0,
+          };
+          $('store-overlay').classList.add('hidden');
+          $('cutscene-overlay').classList.add('hidden');
+          showScreen('screen-game');
+          renderTabletop(false);
+          startLoop();
+        };
+
+        if (mode === 'PRACTICE' && practiceIndex === 1) {
+          openModal(
+            'GROUND 하이로우 규칙',
+            `<ul class="rules-list">
+              <li>다음 카드가 높으면 <strong>▲ HIGH</strong>, 낮으면 <strong>▼ LOW</strong>! (2 최저 ~ A 최고)</li>
+              <li>같은 숫자면 <strong>PUSH</strong> (판돈·연승 유지). 5연승 달성 시 <strong>JACKPOT!</strong></li>
+              <li><strong>CASH OUT</strong>으로 판돈 수익을 금고(VAULT)에 안전하게 저장하세요.</li>
+              <li>30초 종료 시 금고 점수만 최종 점수가 돼요.</li>
+              <li><strong>연습 모드에서는 아이템·STORE·조커가 비활성화</strong>돼요.</li>
+            </ul>`,
+            [{ label: '이해했어요 · 시작!', primary: true, onClick: launch }]
+          );
+        } else {
+          launch();
         }
       }
 
-      function loop() {
+      function stopLoop() {
+        if (proto.rafId) {
+          cancelAnimationFrame(proto.rafId);
+          proto.rafId = null;
+        }
+      }
+
+      function startLoop() {
+        stopLoop();
+        proto.game.lastFrame = performance.now();
         const tick = (now) => {
+          const g = proto.game;
           if (!g || !g.running) return;
           const dt = Math.max(0, now - g.lastFrame);
           g.lastFrame = now;
 
-          if (!g.paused) {
+          if (!g.cutscenePaused) {
             if (g.rustyCoin) {
-              g.rustyCoin.remainingMs -= dt;
+              g.rustyCoin.remainingMs = Math.max(0, g.rustyCoin.remainingMs - dt);
               if (g.rustyCoin.remainingMs <= 0) {
                 g.rustyCoin = null;
-                render();
+                renderTabletop(false);
               }
             }
             let dtClock = dt;
+            // Freeze overrides STORE 0.5x!
             if (g.freezeMs > 0) {
               const used = Math.min(g.freezeMs, dtClock);
               g.freezeMs -= used;
@@ -967,477 +1793,625 @@
             }
             if (dtClock > 0) {
               const rate = g.inStore ? 0.5 : 1.0;
-              g.remainingMs -= dtClock * rate;
+              g.remainingMs = Math.max(0, g.remainingMs - dtClock * rate);
             }
           }
 
-          renderTimer();
+          renderTimerUI();
 
-          if (g.remainingMs <= 0) {
-            g.remainingMs = 0;
+          if (g.remainingMs <= 0 && !g.cutscenePaused) {
             finishGame();
             return;
           }
-          rafId = requestAnimationFrame(tick);
+          proto.rafId = requestAnimationFrame(tick);
         };
-        rafId = requestAnimationFrame(tick);
+        proto.rafId = requestAnimationFrame(tick);
       }
 
-      function finishGame() {
+      function effectiveJokerProb(g) {
+        if (g.mode !== 'MAIN' || g.vault < 200) return 0;
+        if (g.jokerTriggers >= 1) return 0.02;
+        return Math.min(0.20, g.jokerProb || 0);
+      }
+
+      function triggerVaultAnim(text, negative) {
+        const safe = $('prop-safe');
+        if (negative) {
+          safe.classList.remove('vault-hit');
+          void safe.offsetWidth;
+          safe.classList.add('vault-hit');
+          setTimeout(() => safe.classList.remove('vault-hit'), 520);
+        } else {
+          safe.classList.add('vault-open');
+          setTimeout(() => safe.classList.remove('vault-open'), 1000);
+        }
+        const layer = $('safe-float-layer');
+        const el = document.createElement('div');
+        el.className = `float-delta${negative ? ' negative' : ''}`;
+        el.textContent = text;
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 1050);
+      }
+
+      function flashBanner(cls, text) {
+        const b = $('outcome-banner');
+        b.className = `outcome-banner ${cls}`;
+        b.textContent = text;
+        b.classList.remove('hidden');
+        setTimeout(() => b.classList.add('hidden'), 880);
+      }
+
+      async function playCutscene({ visualId, title, desc, ms = 1400, stageCls = '', checkZeroAfter = false }) {
+        const g = proto.game;
         if (!g) return;
-        g.running = false;
-        g.inStore = false;
-        g.paused = false;
-        stopLoop();
-        $('store-overlay').classList.add('hidden');
-        $('banner-overlay').classList.add('hidden');
-        $('view-game').classList.add('hidden');
-        $('view-result').classList.remove('hidden');
+        g.cutscenePaused = true;
+        const overlay = $('cutscene-overlay');
+        const stage = $('cutscene-stage');
+        stage.className = `cutscene-stage ${stageCls}`.trim();
+        stage.innerHTML = `
+          <div class="cutscene-visual">${itemSvg(visualId)}</div>
+          <h3 class="cutscene-title">${escapeHtml(title)}</h3>
+          <p class="cutscene-desc">${desc}</p>
+          <div class="cutscene-pause-note">⏱️ 연출 중 타이머 완전 정지</div>
+        `;
+        overlay.classList.remove('hidden');
+        renderTabletop(false);
 
-        const finalScore = g.vault;
-        const grade = calcGrade(finalScore);
-        $('result-mode').textContent = g.mode === 'MAIN' ? '본게임 결과' : '연습 모드 결과';
-        $('result-grade').textContent = `${grade}등급`;
-        $('result-score').textContent = `${finalScore.toLocaleString('ko-KR')}점`;
-        $('result-streak').textContent = `${g.maxStreak}연승`;
+        await new Promise((r) => setTimeout(r, ms));
+        overlay.classList.add('hidden');
+        if (!proto.game || !proto.game.running) return;
+        proto.game.cutscenePaused = false;
+        proto.game.lastFrame = performance.now();
+
+        if ((checkZeroAfter || proto.game.remainingMs <= 0) && proto.game.remainingMs <= 0) {
+          finishGame();
+          return;
+        }
+        renderTabletop(false);
       }
 
-      function showPauseBanner(title, msg, durationMs, danger = false) {
-        g.paused = true;
-        const box = $('banner-box');
-        box.classList.toggle('danger', danger);
-        $('banner-title').textContent = title;
-        $('banner-msg').textContent = msg;
-        $('banner-overlay').classList.remove('hidden');
-        render();
-
-        setTimeout(() => {
-          $('banner-overlay').classList.add('hidden');
-          if (g && g.running) {
-            g.paused = false;
-            g.lastFrame = performance.now();
-            render();
-          }
-        }, durationMs);
-      }
-
-      function flashVault(cls, text) {
-        const el = $('box-vault');
-        el.classList.remove('flash-ok', 'flash-hit');
-        void el.offsetWidth;
-        el.classList.add(cls);
-        g.vaultMsg = text;
-        setTimeout(() => el.classList.remove(cls), 700);
-      }
-
-      function predict(choice) {
-        if (!g || !g.running || g.inStore || g.paused) return;
+      async function handlePredict(choice) {
+        const g = proto.game;
+        if (!g || !g.running || g.inStore || g.cutscenePaused) return;
         if (!choiceAllowed(g.card.rank, choice)) return;
+        sfx.tone(440, 0.06);
 
-        const prev = g.card;
+        const prevRank = g.card.rank;
         g.drawCount += 1;
         g.itemUsedThisDraw = false;
         if (g.mode === 'MAIN') g.tickets += 1;
 
-        const committed = g.phoneCommits[g.drawCount] || null;
-
-        // Joker trap check (MAIN only, vault > 0, never overrides phone prophecy)
-        if (g.mode === 'MAIN' && g.vault > 0) {
-          g.jokerProb = Math.min(JOKER_MAX, Number((g.jokerProb + JOKER_STEP).toFixed(4)));
-          if (!committed && randFloat() < g.jokerProb) {
+        // 1) Check Joker Trap (MAIN only, vault >= 200; excluded from Old Phone normalDrawCount!)
+        if (g.mode === 'MAIN' && g.vault >= 200) {
+          let rollProb;
+          if (g.jokerTriggers === 0) {
+            g.jokerProb = Math.min(0.20, Number(((g.jokerProb || 0) + 0.02).toFixed(4)));
+            rollProb = g.jokerProb;
+          } else {
+            g.jokerProb = 0.02;
+            rollProb = 0.02;
+          }
+          if (randFloat() < rollProb) {
             const kept = Math.floor((g.vault * 10) / 100);
             const lost = g.vault - kept;
             g.vault = kept;
-            g.jokerProb = 0;
-            g.card = drawCard();
-            g.log = `조커 함정카드 발동! 금고 -${lost}점 (90% 소멸)`;
-            flashVault('flash-hit', `조커 -${lost}`);
-            showPauseBanner('조커 함정카드!', `금고 점수의 90%(-${lost}점)가 사라졌습니다!`, 1000, true);
+            g.jokerTriggers += 1;
+            g.jokerProb = 0.02;
+            g.card = drawCard(); // Auto-open fresh normal card; POT/streak/dice/chip/phone untouched!
+            sfx.tone(180, 0.3, 'sawtooth', 0.14);
+            triggerVaultAnim(`-${lost.toLocaleString('ko-KR')}`, true);
+            renderTabletop(true);
+            await playCutscene({
+              visualId: 'joker',
+              title: '🃏 조커 함정카드!',
+              desc: `삐에로 등장! 금고 점수 90%(-${lost.toLocaleString('ko-KR')}점) 소멸!<br/>(판돈·연승 유지, 새 일반 카드 오픈)`,
+              ms: 1700,
+              stageCls: 'joker-stage',
+            });
             return;
           }
         }
 
-        // Draw next card
-        let next;
+        // 2) Normal card draw -> advance normalDrawCount
+        g.normalDrawCount += 1;
+        const committed = secretPhoneCommits[g.normalDrawCount] || null;
+        let nextCard;
+
         if (committed) {
-          next = { rank: committed.rank, suit: committed.suit };
-          delete g.phoneCommits[g.drawCount];
-          g.phoneHints = g.phoneHints.filter((h) => h.targetDraw > g.drawCount);
+          nextCard = { rank: committed.rank, suit: committed.suit };
+          delete secretPhoneCommits[g.normalDrawCount];
+          g.phoneHints = g.phoneHints.filter((h) => h.targetNormalDraw > g.normalDrawCount);
         } else if (g.rustyCoin && g.rustyCoin.remainingMs > 0) {
-          const winProb = g.rustyCoin.face === 'HEADS' ? 0.9 : 0.1;
-          const wantWin = randFloat() < winProb;
           const wins = [], loses = [];
           for (let r = 2; r <= 14; r++) {
-            if ((choice === 'HIGH' && r > prev.rank) || (choice === 'LOW' && r < prev.rank)) wins.push(r);
-            else if ((choice === 'HIGH' && r < prev.rank) || (choice === 'LOW' && r > prev.rank)) loses.push(r);
+            if ((choice === 'HIGH' && r > prevRank) || (choice === 'LOW' && r < prevRank)) wins.push(r);
+            else if ((choice === 'HIGH' && r < prevRank) || (choice === 'LOW' && r > prevRank)) loses.push(r);
           }
-          const pool = wantWin ? wins : (loses.length ? loses : [prev.rank]);
-          next = { rank: pool[randInt(0, pool.length - 1)], suit: SUITS[randInt(0, 3)] };
+          if (loses.length === 0) {
+            if (g.rustyCoin.face === 'TAILS') {
+              nextCard = drawCard(); // A/2 exception: normal 1/13 draw (PUSH possible)
+            } else {
+              nextCard = randFloat() < 0.9 && wins.length
+                ? { rank: wins[randInt(0, wins.length - 1)], suit: SUITS[randInt(0, 3)] }
+                : drawCard();
+            }
+          } else {
+            const winProb = g.rustyCoin.face === 'HEADS' ? 0.9 : 0.1;
+            const pool = randFloat() < winProb ? wins : loses;
+            nextCard = { rank: pool[randInt(0, pool.length - 1)], suit: SUITS[randInt(0, 3)] };
+          }
         } else {
-          next = drawCard();
+          nextCard = drawCard();
         }
 
-        g.card = next;
-        const outcome = next.rank === prev.rank
+        g.card = nextCard;
+        const outcome = nextCard.rank === prevRank
           ? 'PUSH'
-          : ((choice === 'HIGH' && next.rank > prev.rank) || (choice === 'LOW' && next.rank < prev.rank))
+          : ((choice === 'HIGH' && nextCard.rank > prevRank) || (choice === 'LOW' && nextCard.rank < prevRank))
             ? 'WIN'
             : 'LOSE';
 
         if (outcome === 'WIN') {
-          const hadLock = g.diceLockWins > 0;
+          const hadLock = g.diceLockWinsNeeded > 0;
           const steps = g.blackDicePending > 0 ? g.blackDicePending : 1;
-          const gain = calcGain(prev.rank, choice, g.streak, steps, g.goldChip);
+          const gain = calcGain(prevRank, choice, g.streak, steps, g.goldChipActive);
           g.streak += steps;
           g.pot += gain;
           if (g.streak > g.maxStreak) g.maxStreak = g.streak;
-          g.goldChip = false;
+          g.goldChipActive = false;
 
           if (g.blackDicePending > 0) {
             g.blackDicePending = 0;
-            g.diceLockWins = 2;
+            g.diceLockWinsNeeded = 2;
           } else if (hadLock) {
-            g.diceLockWins = Math.max(0, g.diceLockWins - 1);
+            g.diceLockWinsNeeded = Math.max(0, g.diceLockWinsNeeded - 1);
           }
-          g.log = `적중! ${rankLabel(next.rank)}${next.suit} (+${gain}점, ${g.streak}연승${g.streak >= 5 ? ' JACKPOT' : ''})`;
+          sfx.tone(660, 0.14);
+          flashBanner(g.streak >= 5 ? 'JACKPOT' : 'WIN', g.streak >= 5 ? `JACKPOT! +${gain}` : `WIN +${gain}`);
         } else if (outcome === 'PUSH') {
-          let extra = '';
-          if (g.diceLockWins > 0) {
+          if (g.blackDicePending > 0) {
+            g.blackDicePending = 0; // First prediction PUSH: expires without 60% penalty
+          }
+          if (g.diceLockWinsNeeded > 0) {
+            // 2-win lock PUSH: failure -> resets pot/streak + 60% vault loss (Gold Chip still carries over!)
+            g.pot = BASE_POT;
+            g.streak = 0;
             const kept = Math.floor((g.vault * 40) / 100);
             const lost = g.vault - kept;
             g.vault = kept;
-            g.diceLockWins = 0;
-            flashVault('flash-hit', `주사위 패널티 -${lost}`);
-            extra = ` / 검은 주사위 실패로 금고 -${lost}`;
+            g.diceLockWinsNeeded = 0;
+            if (lost > 0) triggerVaultAnim(`-${lost.toLocaleString('ko-KR')}`, true);
+            sfx.tone(190, 0.18, 'sawtooth');
+            flashBanner('LOSE', 'PUSH · 주사위 실패');
+          } else {
+            sfx.tone(420, 0.1, 'sine');
+            flashBanner('PUSH', g.goldChipActive ? 'PUSH (칩 이월)' : 'PUSH (유지)');
           }
-          g.log = `PUSH (${rankLabel(next.rank)}${next.suit}) · 팟/연승 유지${g.mode === 'MAIN' ? ', 티켓 +1' : ''}${extra}`;
         } else {
+          // LOSE
           g.pot = BASE_POT;
           g.streak = 0;
-          g.blackDicePending = 0;
+          if (g.blackDicePending > 0) g.blackDicePending = 0;
           let lostTotal = 0;
-          if (g.diceLockWins > 0) {
-            const kept = Math.floor((g.vault * 40) / 100);
-            lostTotal += g.vault - kept;
-            g.vault = kept;
-            g.diceLockWins = 0;
+          if (g.diceLockWinsNeeded > 0) {
+            const afterDice = Math.floor((g.vault * 40) / 100);
+            lostTotal += g.vault - afterDice;
+            g.vault = afterDice;
+            g.diceLockWinsNeeded = 0;
           }
-          if (g.goldChip) {
-            const kept = Math.floor((g.vault * 50) / 100);
-            lostTotal += g.vault - kept;
-            g.vault = kept;
-            g.goldChip = false;
+          if (g.goldChipActive) {
+            const afterChip = Math.floor((g.vault * 50) / 100);
+            lostTotal += g.vault - afterChip;
+            g.vault = afterChip;
+            g.goldChipActive = false;
           }
-          if (lostTotal > 0) flashVault('flash-hit', `패널티 -${lostTotal}`);
-          g.log = `실패 (${rankLabel(next.rank)}${next.suit}) · 팟 100 초기화${lostTotal ? ` / 금고 -${lostTotal}` : ''}`;
+          if (lostTotal > 0) triggerVaultAnim(`-${lostTotal.toLocaleString('ko-KR')}`, true);
+          sfx.tone(180, 0.2, 'sawtooth');
+          flashBanner('LOSE', 'LOSE');
         }
 
-        render();
+        renderTabletop(true);
       }
 
-      function cashOut() {
-        if (!g || !g.running || g.inStore || g.paused) return;
-        if (g.pot <= BASE_POT || g.diceLockWins > 0) return;
+      function handleCashOut() {
+        const g = proto.game;
+        if (!g || !g.running || g.inStore || g.cutscenePaused) return;
+        if (g.pot <= BASE_POT || g.diceLockWinsNeeded > 0) return;
         const banked = g.pot - BASE_POT;
         g.vault += banked;
         g.pot = BASE_POT;
         g.streak = 0;
-        flashVault('flash-ok', `+${banked} 저장됨`);
-        g.log = `CASH OUT! +${banked}점을 금고에 저장했습니다.`;
-        render();
+        sfx.tone(880, 0.12);
+        sfx.tone(1175, 0.16, 'triangle', 0.13, 0.09);
+        triggerVaultAnim(`+${banked.toLocaleString('ko-KR')}`, false);
+        renderTabletop(false);
       }
 
-      function openStore() {
-        if (!g || !g.running || g.mode !== 'MAIN' || g.paused) return;
+      async function handleOpenStore() {
+        const g = proto.game;
+        if (!g || !g.running || g.mode !== 'MAIN' || g.inStore || g.cutscenePaused) return;
+        sfx.tone(520, 0.12);
+        const btn = $('prop-store');
+        btn.classList.add('store-shaking');
+        await new Promise((r) => setTimeout(r, 380));
+        btn.classList.remove('store-shaking');
+        if (!proto.game || !proto.game.running) return;
         g.inStore = true;
+        $('store-feedback').textContent = '';
         renderStore();
         $('store-overlay').classList.remove('hidden');
-        render();
+        renderTabletop(false);
       }
 
-      function closeStore() {
+      function handleExitStore() {
+        const g = proto.game;
         if (!g) return;
         g.inStore = false;
         $('store-overlay').classList.add('hidden');
-        render();
+        renderTabletop(false);
       }
 
-      function buyItem(id) {
+      function handleBuyItem(id) {
+        const g = proto.game;
         if (!g || !g.inStore) return;
         const item = ITEMS[id];
         const bought = g.boughtCounts[id] || 0;
-        if (g.inventory.length >= 3 || bought >= item.max || g.tickets < item.price) return;
+        if (g.inventory.length >= 3) {
+          $('store-feedback').textContent = '슬롯 만석 (1칸 비워야 구매 가능)';
+          return;
+        }
+        if (bought >= item.max || g.tickets < item.price) return;
         g.tickets -= item.price;
         g.boughtCounts[id] = bought + 1;
         g.inventory.push(id);
-        g.log = `STORE에서 [${item.name}] 구매 완료 (티켓 -${item.price})`;
+        sfx.tone(980, 0.12);
+        $('store-feedback').textContent = `${item.name} 구매 완료!`;
         renderStore();
-        render();
+        renderTabletop(false);
       }
 
-      function useItem(slotIdx) {
-        if (!g || !g.running || g.inStore || g.paused || g.mode !== 'MAIN') return;
-        if (g.itemUsedThisDraw) return;
+      async function handleUseItem(slotIdx) {
+        const g = proto.game;
+        if (!g || !g.running || g.mode !== 'MAIN' || g.inStore || g.cutscenePaused || g.itemUsedThisDraw) return;
         const id = g.inventory[slotIdx];
         if (!id) return;
-        if (id === 'black_dice' && g.blackDicePending > 0) {
-          g.log = '검은 주사위 효과가 이미 대기 중입니다.';
-          render();
-          return;
-        }
-        if (id === 'gold_chip' && g.goldChip) {
-          g.log = '금도금 칩 효과가 이미 활성화되어 있습니다.';
-          render();
-          return;
-        }
+        if (id === 'black_dice' && g.blackDicePending > 0) return;
+        if (id === 'gold_chip' && g.goldChipActive) return;
 
         g.inventory.splice(slotIdx, 1);
         g.itemUsedThisDraw = true;
         const item = ITEMS[id];
-        let msg = '';
-        let danger = false;
+        let desc = '';
+        let stageCls = '';
+        let checkZeroAfter = false;
 
         if (id === 'ice') {
           g.freezeMs += 5000;
-          msg = '타이머가 5초 동안 정지합니다!';
+          desc = '타이머가 5초 동안 완전히 멈춰요!';
         } else if (id === 'battery') {
           g.remainingMs += 10000;
-          msg = '남은 시간이 즉시 +10초 늘어났습니다!';
+          desc = '남은 시간이 즉시 +10초 충전되었어요!';
         } else if (id === 'dynamite') {
           if (randFloat() < 0.5) {
             g.remainingMs = Math.max(0, g.remainingMs - 7000);
-            msg = '폭발! 남은 시간 -7초!';
-            danger = true;
+            stageCls = 'explode-stage';
+            checkZeroAfter = g.remainingMs <= 0;
+            desc = checkZeroAfter ? '쾅! 다이너마이트 폭발로 0초 도달!' : '쾅! 다이너마이트 폭발 (-7초)!';
           } else {
             g.freezeMs += 7000;
-            msg = '불발! 타이머가 7초 동안 정지합니다!';
+            desc = '휴... 불발! 타이머가 7초 동안 완전히 멈춰요!';
           }
         } else if (id === 'black_dice') {
           const roll = randInt(1, 6);
           g.blackDicePending = roll;
-          msg = `주사위 눈 [${roll}]! 다음 승리 시 즉시 ${roll}연승 점프!`;
+          desc = `주사위 눈금 [${roll}]! 다음 첫 적중 시 +${roll}연승 점프!`;
         } else if (id === 'old_phone') {
           const avail = [];
           for (let off = 1; off <= 5; off++) {
-            if (!g.phoneCommits[g.drawCount + off]) avail.push(off);
+            if (!secretPhoneCommits[g.normalDrawCount + off]) avail.push(off);
           }
           let off = avail.length ? avail[randInt(0, avail.length - 1)] : 6;
-          while (g.phoneCommits[g.drawCount + off]) off++;
+          while (secretPhoneCommits[g.normalDrawCount + off]) off++;
+          const targetNormalDraw = g.normalDrawCount + off;
           const future = drawCard();
-          const band = future.rank >= 9 ? '높음 (9~A)' : '낮음 (2~8)';
-          const targetDraw = g.drawCount + off;
-          g.phoneCommits[targetDraw] = { ...future, band };
-          g.phoneHints.push({ targetDraw, band });
-          msg = `${off}장 뒤 카드 예고: ${band}`;
+          const label = future.rank >= 9 ? '높은 구간 (9~A)' : '낮은 구간 (2~8)';
+          secretPhoneCommits[targetNormalDraw] = future;
+          g.phoneHints.push({ targetNormalDraw, label });
+          desc = `📞 ${off}번째 일반 카드 예지:<br/><strong>${label}</strong>`;
         } else if (id === 'gold_chip') {
-          g.goldChip = true;
-          msg = '다음 승리 증가량 2배! (실패 시 금고 -50%)';
+          g.goldChipActive = true;
+          desc = '다음 적중 시 판돈 증가량 2배! (PUSH 이월 · 실패 시 금고 -50%)';
         } else if (id === 'rusty_coin') {
-          const isHeads = randFloat() < 0.4;
-          g.rustyCoin = { face: isHeads ? 'HEADS' : 'TAILS', remainingMs: 5000 };
-          msg = isHeads ? '앞면(40%)! 5초간 승률 90% 고정!' : '뒷면(60%)... 5초간 패율 90% 고정!';
-          danger = !isHeads;
+          const heads = randFloat() < 0.4;
+          g.rustyCoin = { face: heads ? 'HEADS' : 'TAILS', remainingMs: 5000 };
+          desc = heads ? '앞면(40%)! 5초간 적중률 90% 고정!' : '뒷면(60%)... 5초간 실패율 90% 고정!';
         } else if (id === 'lottery') {
           const reward = 300 + randInt(0, 8) * 50;
           g.vault += reward;
-          flashVault('flash-ok', `복권 +${reward}`);
-          msg = `복권 당첨! +${reward}점이 금고에 즉시 적립되었습니다!`;
+          triggerVaultAnim(`+${reward}`, false);
+          desc = `복권 당첨! <strong>+${reward}점</strong>이 즉시 금고에 추가되었어요!`;
         }
 
-        g.log = `[${item.name}] ${msg}`;
-        showPauseBanner(item.name, msg, 900, danger);
+        sfx.tone(740, 0.14);
+        await playCutscene({ visualId: id, title: item.name, desc, ms: item.ms, stageCls, checkZeroAfter });
       }
 
-      function renderTimer() {
+      function finishGame() {
+        const g = proto.game;
+        if (!g) return;
+        g.running = false;
+        g.inStore = false;
+        g.cutscenePaused = false;
+        stopLoop();
+        $('store-overlay').classList.add('hidden');
+        $('cutscene-overlay').classList.add('hidden');
+
+        // Timeout never deducts Black Dice / Gold Chip penalty; only unbanked POT disappears
+        const finalScore = g.vault;
+        const grade = calcGrade(finalScore);
+        const tier = GRADE_TIERS[grade];
+        const isMain = g.mode === 'MAIN';
+
+        $('result-mode-badge').textContent = isMain ? '본게임 최종 결과' : `연습 결과 (${g.practiceIndex}/${MAX_PRACTICE})`;
+        $('result-display-name').textContent = g.displayName;
+        $('result-tier-name').textContent = tier;
+        $('result-grade').textContent = `${grade}등급 · ${tier}`;
+        $('result-score').textContent = `${finalScore.toLocaleString('ko-KR')}점`;
+        $('result-max-streak').textContent = `${g.maxStreak}연승`;
+        $('result-main-footer').classList.toggle('hidden', !isMain);
+        $('result-practice-footer').classList.toggle('hidden', isMain);
+
+        showScreen('screen-result');
+
+        if (proto.liveClockId) clearInterval(proto.liveClockId);
+        if (isMain) {
+          const tickClock = () => {
+            const d = new Date();
+            $('live-clock').textContent =
+              `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}.${Math.floor(d.getMilliseconds() / 100)}`;
+          };
+          tickClock();
+          proto.liveClockId = setInterval(tickClock, 100);
+        }
+      }
+
+      function renderTimerUI() {
+        const g = proto.game;
         if (!g) return;
         const txt = fmtClock(g.remainingMs);
         $('timer-digits').textContent = txt;
-        $('store-timer').textContent = txt;
+        $('store-timer-readout').textContent = txt;
 
         const frozen = g.freezeMs > 0;
         const warn = !frozen && g.remainingMs > 0 && g.remainingMs <= 5000;
-        const box = $('box-timer');
-        box.classList.toggle('frozen', frozen);
-        box.classList.toggle('warn', warn);
+        $('timer-chassis').classList.toggle('frozen', frozen);
+        $('timer-chassis').classList.toggle('warning', warn);
+        $('timer-frost-overlay').classList.toggle('hidden', !frozen);
 
-        let st = '1.0x';
-        if (g.paused) st = '연출 일시정지';
-        else if (frozen) st = `정지 ${Math.ceil(g.freezeMs / 1000)}초`;
-        else if (g.inStore) st = '0.5x 감속';
-        else if (warn) st = '마감 임박!';
-        $('timer-state').textContent = st;
+        const badge = $('timer-rate-badge');
+        if (frozen) {
+          badge.textContent = `❄️ ${Math.ceil(g.freezeMs / 1000)}s`;
+          badge.classList.remove('hidden');
+        } else if (g.inStore) {
+          badge.textContent = '0.5x';
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+
+        const pill = $('store-rate-pill');
+        if (frozen) {
+          pill.textContent = `❄️ 정지 유지 (${Math.ceil(g.freezeMs / 1000)}초)`;
+          pill.classList.add('frozen');
+        } else {
+          pill.textContent = '⏱️ 0.5x 감속 중';
+          pill.classList.remove('frozen');
+        }
       }
 
       function renderStore() {
+        const g = proto.game;
         if (!g) return;
-        $('store-ticket-num').textContent = String(g.tickets);
-        $('store-slot-info').textContent = `보유 슬롯: ${g.inventory.length}/3`;
-        const list = $('store-list');
-        list.innerHTML = '';
+        $('store-ticket-count').textContent = String(g.tickets);
+        $('store-slot-count').textContent = `${g.inventory.length}/3`;
+        const grid = $('store-grid');
+        grid.innerHTML = '';
+        const slotsFull = g.inventory.length >= 3;
 
         for (const id of ITEM_IDS) {
           const it = ITEMS[id];
           const bought = g.boughtCounts[id] || 0;
           const left = Math.max(0, it.max - bought);
-          const soldOut = left === 0;
-          const canBuy = !soldOut && g.inventory.length < 3 && g.tickets >= it.price;
-
+          if (left === 0) continue; // Sold out items disappear from STORE
+          const canBuy = !slotsFull && g.tickets >= it.price;
           const card = document.createElement('div');
-          card.className = 'store-item';
+          card.className = 'store-card';
           card.innerHTML = `
-            <div>
-              <strong>${it.name}</strong>
-              <div style="color:var(--muted)">남은 수량: ${left}/${it.max}</div>
+            <div class="store-card-top">
+              <div class="store-item-svg">${itemSvg(id)}</div>
+              <div>
+                <div class="store-item-name">${escapeHtml(it.name)}</div>
+                <div class="store-item-stock">남은 수량 ${left}/${it.max}</div>
+              </div>
             </div>
-            <div>${it.desc}</div>
-            <div class="pen">${it.pen}</div>
-            <button class="buy-btn" type="button" ${canBuy ? '' : 'disabled'}>
-              ${soldOut ? '품절' : `티켓 ${it.price} 구매`}
-            </button>
+            <div class="store-item-desc">${escapeHtml(it.desc)}</div>
+            <div class="store-item-pen">${escapeHtml(it.pen)}</div>
+            <button type="button" class="btn-buy-item" ${canBuy ? '' : 'disabled'}>🎟️ ${it.price} 구매</button>
           `;
-          card.querySelector('button').addEventListener('click', () => buyItem(id));
-          list.appendChild(card);
+          card.querySelector('button').addEventListener('click', () => handleBuyItem(id));
+          grid.appendChild(card);
+        }
+        if (!grid.children.length) {
+          grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted)">모든 아이템을 구매했어요!</div>`;
         }
       }
 
-      function render() {
+      function renderTabletop(animateCard) {
+        const g = proto.game;
         if (!g) return;
-        const isMain = g.mode === 'MAIN';
-        const locked = g.inStore || g.paused || !g.running;
+        const isPractice = g.mode === 'PRACTICE';
+        const locked = g.inStore || g.cutscenePaused || !g.running;
 
-        const modeTag = $('mode-tag');
-        modeTag.textContent = isMain ? '본게임 (v1.4)' : '연습 모드 (아이템·STORE·조커 OFF)';
-        modeTag.classList.toggle('practice', !isMain);
-        $('btn-test-tickets').classList.toggle('hidden', !isMain);
-
-        // Vault
-        $('vault-score').textContent = g.vault.toLocaleString('ko-KR');
-        $('vault-status').textContent = g.vaultMsg;
-
-        // Card
-        const cardEl = $('playing-card');
-        const rText = rankLabel(g.card.rank);
-        const isRed = g.card.suit === '♥' || g.card.suit === '♦';
-        cardEl.classList.toggle('red', isRed);
-        cardEl.querySelectorAll('.rk').forEach((e) => (e.textContent = rText));
-        cardEl.querySelectorAll('.st').forEach((e) => (e.textContent = g.card.suit));
-        cardEl.querySelector('.card-center').textContent = g.card.suit;
-
-        // Streak & Joker
-        $('streak-tag').textContent = `연승 ${g.streak} · x${multM(g.streak).toFixed(1)}${g.streak >= 5 ? ' JACKPOT' : ''}`;
-        const jTag = $('joker-tag');
-        if (isMain && g.vault > 0) {
-          jTag.textContent = `조커 ${Math.round(g.jokerProb * 100)}%`;
-          jTag.classList.remove('hidden');
-        } else {
-          jTag.classList.add('hidden');
+        $('practice-top-bar').classList.toggle('hidden', !isPractice);
+        $('practice-table-badge').classList.toggle('hidden', !isPractice);
+        if (isPractice) {
+          const lbl = `연습 ${g.practiceIndex}/${MAX_PRACTICE}`;
+          $('practice-badge-top').textContent = lbl;
+          $('practice-table-badge').textContent = lbl;
         }
 
-        // Active Effects
-        const fxEl = $('effects-row');
-        fxEl.innerHTML = '';
-        if (g.blackDicePending > 0) fxEl.innerHTML += `<span class="tag gold">주사위 ${g.blackDicePending} 대기</span>`;
-        if (g.diceLockWins > 0) fxEl.innerHTML += `<span class="tag danger">CASH OUT 잠금 (${g.diceLockWins}연승 필요)</span>`;
-        if (g.goldChip) fxEl.innerHTML += `<span class="tag gold">금도금 칩 2x</span>`;
+        $('hud-display-name').textContent = g.displayName;
+        const modePill = $('hud-mode-pill');
+        modePill.textContent = isPractice ? `연습 ${g.practiceIndex}/${MAX_PRACTICE}` : '본게임';
+        modePill.classList.toggle('practice', isPractice);
+
+        const fx = [];
+        if (g.blackDicePending > 0) fx.push(`<span class="effect-pill buff">🎲 주사위 ${g.blackDicePending} 대기</span>`);
+        if (g.diceLockWinsNeeded > 0) fx.push(`<span class="effect-pill danger">🔒 CASH OUT 잠금 (${g.diceLockWinsNeeded}회 적중 필요)</span>`);
+        if (g.goldChipActive) fx.push(`<span class="effect-pill buff">💰 금도금 칩 2×</span>`);
         if (g.rustyCoin && g.rustyCoin.remainingMs > 0) {
-          const isH = g.rustyCoin.face === 'HEADS';
-          fxEl.innerHTML += `<span class="tag ${isH ? 'gold' : 'danger'}">${isH ? '승률 90%' : '패율 90%'} (${Math.ceil(g.rustyCoin.remainingMs / 1000)}s)</span>`;
+          const h = g.rustyCoin.face === 'HEADS';
+          fx.push(`<span class="effect-pill ${h ? 'buff' : 'danger'}">${h ? '✨ 적중 90%' : '☠️ 실패 90%'} (${Math.ceil(g.rustyCoin.remainingMs / 1000)}s)</span>`);
         }
-        for (const h of g.phoneHints) {
-          const ahead = h.targetDraw - g.drawCount;
-          if (ahead > 0) fxEl.innerHTML += `<span class="tag info">예고: ${ahead}장 뒤 ${h.band}</span>`;
+        $('hud-effects-row').innerHTML = fx.join('');
+
+        const activeHints = g.phoneHints
+          .filter((h) => h.targetNormalDraw > g.normalDrawCount)
+          .sort((a, b) => a.targetNormalDraw - b.targetNormalDraw);
+        const hintStrip = $('phone-hint-strip');
+        if (!isPractice && activeHints.length > 0) {
+          hintStrip.innerHTML = activeHints
+            .map((h) => `📞 ${h.targetNormalDraw - g.normalDrawCount}번째 일반 카드: <strong>${escapeHtml(h.label)}</strong>`)
+            .join(' · ');
+          hintStrip.classList.remove('hidden');
+        } else {
+          hintStrip.classList.add('hidden');
         }
 
-        // POT
-        $('pot-num').textContent = g.pot.toLocaleString('ko-KR');
-        $('pot-extra').textContent = `저축 +${(g.pot - BASE_POT).toLocaleString('ko-KR')}`;
-        $('box-pot').classList.toggle('double', g.goldChip);
+        $('vault-value').textContent = g.vault.toLocaleString('ko-KR');
+        $('pot-value').textContent = g.pot.toLocaleString('ko-KR');
+        $('pot-chips-visual').innerHTML = potChipsSvg(g.pot, g.goldChipActive);
+        $('pot-zone').classList.toggle('gold-chip-armed', g.goldChipActive);
 
-        // STORE
-        const storeBtn = $('btn-store');
-        storeBtn.disabled = !isMain || locked;
-        $('store-tickets').textContent = isMain ? `티켓: ${g.tickets}` : '연습 모드 불가';
+        $('streak-pill').textContent = `연승 ${g.streak} · ×${multM(g.streak).toFixed(1)}${g.streak >= 5 ? ' JACKPOT' : ''}`;
+        const jPill = $('joker-warn-pill');
+        if (!isPractice) {
+          const pct = Math.round(effectiveJokerProb(g) * 100);
+          jPill.textContent = g.vault >= 200 ? `🃏 조커 ${pct}%` : '🃏 조커 0% (200점~)';
+          jPill.classList.remove('hidden');
+        } else {
+          jPill.classList.add('hidden');
+        }
 
-        // 3-Slot Item Bar
-        $('slot-status').textContent = !isMain ? '연습 불가' : (g.itemUsedThisDraw ? '이번 카드 사용됨' : '');
-        const slots = $('slots-grid').querySelectorAll('.slot-btn');
-        slots.forEach((btn, idx) => {
-          const itemId = g.inventory[idx];
-          if (isMain && itemId) {
-            btn.classList.add('filled');
-            btn.textContent = ITEMS[itemId].name;
-            btn.disabled = locked || g.itemUsedThisDraw;
-          } else {
-            btn.classList.remove('filled');
-            btn.textContent = `[슬롯${idx + 1}]`;
-            btn.disabled = true;
-          }
-        });
+        const cardEl = $('current-card');
+        const rl = rankLabel(g.card.rank);
+        const red = g.card.suit === '♥' || g.card.suit === '♦';
+        cardEl.classList.toggle('suit-red', red);
+        cardEl.querySelectorAll('.c-rank').forEach((e) => (e.textContent = rl));
+        cardEl.querySelectorAll('.c-suit').forEach((e) => (e.textContent = g.card.suit));
+        cardEl.querySelector('.card-center-suit').textContent = g.card.suit;
+        if (animateCard) {
+          cardEl.classList.remove('card-flip');
+          void cardEl.offsetWidth;
+          cardEl.classList.add('card-flip');
+        }
 
-        // Controls
         const steps = g.blackDicePending > 0 ? g.blackDicePending : 1;
         const lowOk = choiceAllowed(g.card.rank, 'LOW');
         const highOk = choiceAllowed(g.card.rank, 'HIGH');
-        const canCash = g.pot > BASE_POT && g.diceLockWins === 0;
+        const canCash = g.pot > BASE_POT && g.diceLockWinsNeeded === 0;
 
         $('btn-low').disabled = locked || !lowOk;
         $('btn-high').disabled = locked || !highOk;
         $('btn-cashout').disabled = locked || !canCash;
+        $('btn-low').classList.toggle('dice-highlight', g.blackDicePending > 0 && lowOk);
+        $('btn-high').classList.toggle('dice-highlight', g.blackDicePending > 0 && highOk);
 
-        $('btn-low').classList.toggle('dice-mark', g.blackDicePending > 0 && lowOk);
-        $('btn-high').classList.toggle('dice-mark', g.blackDicePending > 0 && highOk);
-
-        $('low-sub').textContent = lowOk
-          ? `+${calcGain(g.card.rank, 'LOW', g.streak, steps, g.goldChip)} (x${difficulty(g.card.rank, 'LOW')})`
+        $('low-preview').textContent = lowOk
+          ? `+${calcGain(g.card.rank, 'LOW', g.streak, steps, g.goldChipActive).toLocaleString('ko-KR')} (×${difficulty(g.card.rank, 'LOW').toFixed(1)})`
           : '선택 불가';
-        $('high-sub').textContent = highOk
-          ? `+${calcGain(g.card.rank, 'HIGH', g.streak, steps, g.goldChip)} (x${difficulty(g.card.rank, 'HIGH')})`
+        $('high-preview').textContent = highOk
+          ? `+${calcGain(g.card.rank, 'HIGH', g.streak, steps, g.goldChipActive).toLocaleString('ko-KR')} (×${difficulty(g.card.rank, 'HIGH').toFixed(1)})`
           : '선택 불가';
-        $('cash-sub').textContent = g.diceLockWins > 0
-          ? `잠금 (${g.diceLockWins}연승)`
-          : (canCash ? `+${g.pot - BASE_POT} 저장` : '금고 저장');
+        $('cashout-sub').textContent = g.diceLockWinsNeeded > 0
+          ? `🔒 ${g.diceLockWinsNeeded}회 적중 필요`
+          : canCash
+            ? `+${(g.pot - BASE_POT).toLocaleString('ko-KR')} 저장`
+            : '금고 저장';
 
-        $('event-log').textContent = g.log;
-        renderTimer();
+        $('ticket-count').textContent = String(g.tickets);
+        $('store-ticket-badge').classList.toggle('hidden', isPractice);
+        $('store-disabled-tag').classList.toggle('hidden', !isPractice);
+        $('prop-store').disabled = isPractice || locked;
+
+        $('item-bar-disabled-tag').classList.toggle('hidden', !isPractice);
+        $('item-used-indicator').classList.toggle('hidden', isPractice || !g.itemUsedThisDraw);
+        const slotsEl = $('item-slots');
+        slotsEl.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+          const itemId = !isPractice ? g.inventory[i] : null;
+          const b = document.createElement('button');
+          b.type = 'button';
+          if (itemId) {
+            b.className = 'item-slot filled';
+            b.disabled = locked || g.itemUsedThisDraw;
+            b.innerHTML = `<span class="slot-icon">${itemSvg(itemId)}</span><span class="slot-name">${escapeHtml(ITEMS[itemId].name)}</span>`;
+            b.addEventListener('click', () => handleUseItem(i));
+          } else {
+            b.className = 'item-slot empty';
+            b.disabled = true;
+            b.innerHTML = `<span class="slot-empty-txt">비어 있음</span>`;
+          }
+          slotsEl.appendChild(b);
+        }
+
+        renderTimerUI();
       }
 
-      // Bind UI Events
-      $('btn-start-main').addEventListener('click', () => startGame('MAIN'));
-      $('btn-start-practice').addEventListener('click', () => startGame('PRACTICE'));
-      $('btn-retry').addEventListener('click', () => startGame(lastMode));
-      $('btn-result-home').addEventListener('click', () => {
-        stopLoop();
-        $('view-result').classList.add('hidden');
-        $('view-start').classList.remove('hidden');
-      });
-      $('btn-quit').addEventListener('click', () => {
-        stopLoop();
-        g = null;
-        $('view-game').classList.add('hidden');
-        $('view-start').classList.remove('hidden');
-      });
-      $('btn-test-tickets').addEventListener('click', () => {
-        if (!g || g.mode !== 'MAIN') return;
-        g.tickets += 40;
-        g.log = '[테스트] 티켓 +40 지급 완료!';
-        render();
-      });
+      // Inject static SVGs & Bind events
+      $('hero-emblem').innerHTML = HERO_SVG;
+      $('safe-svg-wrap').innerHTML = SAFE_SVG;
+      $('store-svg-wrap').innerHTML = STORE_SVG;
+      ['tc-tl', 'tc-tr', 'tc-bl', 'tc-br'].forEach((id) => ($(id).innerHTML = CORNER_SVG));
+      setupEntryInputs();
 
-      $('btn-low').addEventListener('click', () => predict('LOW'));
-      $('btn-high').addEventListener('click', () => predict('HIGH'));
-      $('btn-cashout').addEventListener('click', cashOut);
-      $('btn-store').addEventListener('click', openStore);
-      $('btn-store-close').addEventListener('click', closeStore);
-      $('slots-grid').querySelectorAll('.slot-btn').forEach((btn) => {
-        btn.addEventListener('click', () => useItem(Number(btn.dataset.slot)));
+      $('mute-btn').addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        $('mute-icon').textContent = sfx.muted ? '🔇' : '🔊';
       });
-
-      window.addEventListener('keydown', (e) => {
-        if (!g || !g.running || g.inStore || g.paused) return;
-        if (e.key === 'ArrowLeft') { e.preventDefault(); predict('LOW'); }
-        else if (e.key === 'ArrowRight') { e.preventDefault(); predict('HIGH'); }
-        else if (e.code === 'Space') { e.preventDefault(); cashOut(); }
+      $('btn-proto-tickets').addEventListener('click', () => {
+        if (!proto.game || proto.game.mode !== 'MAIN') return;
+        proto.game.tickets += 40;
+        sfx.tone(880, 0.1);
+        renderTabletop(false);
+        if (proto.game.inStore) renderStore();
       });
+      $('btn-first-start').addEventListener('click', () => {
+        sfx.unlock();
+        $('entry-error').classList.add('hidden');
+        showScreen('screen-entry');
+      });
+      $('btn-entry-back').addEventListener('click', () => showScreen('screen-first'));
+      $('entry-form').addEventListener('submit', submitEntry);
+      $('btn-start-practice').addEventListener('click', () => startSession('PRACTICE'));
+      $('btn-start-main').addEventListener('click', () => {
+        openModal('본게임 시작', '<strong>본게임은 한 번뿐이에요.</strong><br/>시작할까요?', [
+          { label: '취소', primary: false },
+          { label: '본게임 시작!', primary: true, onClick: () => startSession('MAIN') },
+        ]);
+      });
+      $('btn-practice-return').addEventListener('click', renderWaiting);
+      $('btn-proto-new').addEventListener('click', () => {
+        if (proto.liveClockId) clearInterval(proto.liveClockId);
+        proto.entry = null;
+        proto.game = null;
+        showScreen('screen-first');
+      });
+      $('btn-low').addEventListener('click', () => handlePredict('LOW'));
+      $('btn-high').addEventListener('click', () => handlePredict('HIGH'));
+      $('btn-cashout').addEventListener('click', handleCashOut);
+      $('prop-store').addEventListener('click', handleOpenStore);
+      $('btn-store-exit').addEventListener('click', handleExitStore);
     })();
   </script>
 </body>

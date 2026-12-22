@@ -1,4 +1,4 @@
-import { GAME_CONFIG, ITEMS, ITEM_ORDER, JOKER_CONFIG } from '../../../shared/config.js';
+import { GAME_CONFIG, GRADE_BOUNDARIES, ITEMS, ITEM_ORDER, JOKER_CONFIG } from '../../../shared/config.js';
 import {
   SUITS,
   MIN_RANK,
@@ -10,10 +10,13 @@ import {
   difficultyFactor,
   drawUniformCard,
   evaluatePrediction,
+  formatGradeLabel,
   generateId,
   getCardBand,
+  getGradeTierName,
   isChoiceAllowed,
   validateStudentInput,
+  verifyEntryCode,
 } from '../../../shared/rules.js';
 import { ensureAllowanceRow, loadSettings } from '../../../shared/db-helpers.js';
 
@@ -26,7 +29,9 @@ export function createInitialSessionState(nowMs, mode) {
       inStore: false,
       cutscenePaused: false,
       cutsceneMaxUntil: 0,
+      zeroedByPenalty: false,
     },
+    normalDrawCount: 0,     // counts normal (2..A) prediction draws only; Joker draws excluded
     inventory: [],          // array of item IDs (max 3)
     purchaseCounts: {},     // { [itemId]: count }
     itemUsedThisDraw: false,
@@ -34,13 +39,20 @@ export function createInitialSessionState(nowMs, mode) {
     diceLockWinsNeeded: 0,  // 0, 1, or 2
     goldChipActive: false,
     rustyCoin: null,        // null or { face: 'HEADS'|'TAILS', remainingMs }
-    phoneCommitments: {},   // server-secret: { [targetDraw]: { rank, suit, band } }
-    phoneHints: [],         // client-visible: [{ targetDraw, band, fulfilled }]
-    jokerProb: 0,
-    jokerTriggers: 0,
+    phoneCommitments: {},   // server-secret: { [targetNormalDraw]: { rank, suit, band } }
+    phoneHints: [],         // client-visible: [{ targetNormalDraw, band, fulfilled }]
+    jokerProb: 0,           // pre-trigger accumulated probability (0..0.20)
+    jokerTriggers: 0,       // number of times Joker has triggered in this game
     itemsDisabled: mode !== 'MAIN',
     lastEvent: null,
   };
+}
+
+export function getEffectiveJokerProb(mode, vault, state) {
+  if (mode !== 'MAIN') return 0;
+  if ((vault || 0) < JOKER_CONFIG.minVaultToArm) return 0;
+  if ((state.jokerTriggers || 0) >= 1) return JOKER_CONFIG.postTriggerProb;
+  return Math.min(JOKER_CONFIG.maxProb, state.jokerProb || 0);
 }
 
 export function advanceClock(state, nowMs) {
@@ -53,7 +65,7 @@ export function advanceClock(state, nowMs) {
 
   if (clock.cutscenePaused) {
     if (nowMs <= clock.cutsceneMaxUntil) {
-      // Entire interval paused for cutscene
+      // Entire interval paused for item or joker cutscene
       clock.lastTickAt = nowMs;
       return;
     }
@@ -67,7 +79,7 @@ export function advanceClock(state, nowMs) {
 
   let dtForClock = dtActive;
 
-  // Rusty coin 5s buff runs during non-cutscene active play (even if timer frozen)
+  // Rusty coin 5s buff runs during non-cutscene active play
   if (state.rustyCoin && state.rustyCoin.remainingMs > 0) {
     state.rustyCoin.remainingMs = Math.max(0, state.rustyCoin.remainingMs - dtActive);
     if (state.rustyCoin.remainingMs <= 0) {
@@ -75,6 +87,7 @@ export function advanceClock(state, nowMs) {
     }
   }
 
+  // If frozen by Ice (5s) or Dynamite Dud (7s), stay completely frozen even inside STORE!
   if (clock.freezeMs > 0 && dtForClock > 0) {
     const usedFreeze = Math.min(clock.freezeMs, dtForClock);
     clock.freezeMs -= usedFreeze;
@@ -136,17 +149,28 @@ export function serializeSessionForClient(sessionRow, state, nowMs) {
     };
   });
 
-  // Never expose committed card ranks/suits from phoneCommitments!
+  const normalDrawCount = Number.isInteger(effectiveState.normalDrawCount)
+    ? effectiveState.normalDrawCount
+    : sessionRow.draw_count;
+
+  // Strictly NEVER expose committed card ranks/suits from phoneCommitments!
   const activePhoneHints = (effectiveState.phoneHints || [])
-    .filter((h) => !h.fulfilled && h.targetDraw > sessionRow.draw_count)
-    .map((h) => ({
-      targetDraw: h.targetDraw,
-      drawsAhead: h.targetDraw - sessionRow.draw_count,
-      band: h.band,
-      label: h.band === 'HIGH_BAND' ? '높은 구간 (9~A)' : '낮은 구간 (2~8)',
-    }));
+    .filter((h) => {
+      const target = h.targetNormalDraw ?? h.targetDraw;
+      return !h.fulfilled && target > normalDrawCount;
+    })
+    .map((h) => {
+      const target = h.targetNormalDraw ?? h.targetDraw;
+      return {
+        drawsAhead: target - normalDrawCount,
+        band: h.band,
+        label: h.band === 'HIGH_BAND' ? '높은 구간 (9~A)' : '낮은 구간 (2~8)',
+      };
+    })
+    .sort((a, b) => a.drawsAhead - b.drawsAhead);
 
   const remainingMs = Math.max(0, Math.round(effectiveState.clock.remainingMs));
+  const displayedJokerProb = getEffectiveJokerProb(sessionRow.mode, sessionRow.vault, effectiveState);
 
   return {
     id: sessionRow.id,
@@ -166,11 +190,14 @@ export function serializeSessionForClient(sessionRow, state, nowMs) {
     maxStreak: sessionRow.max_streak,
     finalScore: sessionRow.final_score,
     gradeLevel: sessionRow.grade_level,
+    gradeTier: getGradeTierName(sessionRow.grade_level),
+    gradeLabel: formatGradeLabel(sessionRow.grade_level),
     currentCard: {
       rank: sessionRow.current_rank,
       suit: sessionRow.current_suit,
     },
     drawCount: sessionRow.draw_count,
+    normalDrawCount,
     tickets: sessionRow.tickets,
     lastSeq: sessionRow.last_seq,
     serverNow: nowMs,
@@ -211,8 +238,8 @@ export function serializeSessionForClient(sessionRow, state, nowMs) {
           }
         : null,
       phoneHints: activePhoneHints,
-      jokerProbPercent:
-        sessionRow.mode === 'MAIN' ? Math.round((effectiveState.jokerProb || 0) * 100) : 0,
+      jokerProbPercent: Math.round(displayedJokerProb * 100),
+      jokerArmed: sessionRow.mode === 'MAIN' && sessionRow.vault >= JOKER_CONFIG.minVaultToArm,
       jokerTriggers: effectiveState.jokerTriggers || 0,
     },
     storeItems,
@@ -263,19 +290,19 @@ export function createGameService(db, deps = {}) {
       return { session: sessionRow, state };
     }
 
+    // Important: even if diceLockWinsNeeded > 0 or goldChipActive, timeout NEVER deducts from vault!
     const finalScore = sessionRow.vault; // Unbanked pot disappears on timeout
     const gradeLevel = calculateGrade(finalScore);
-    state.clock.remainingMs = Math.max(0, state.clock.remainingMs);
-    if (reason === 'TIMEOUT') {
-      state.clock.remainingMs = 0;
-    }
+    state.clock.remainingMs = 0;
     state.clock.inStore = false;
     state.clock.cutscenePaused = false;
+    state.clock.cutsceneMaxUntil = 0;
     state.lastEvent = {
       type: 'FINISHED',
       reason,
       finalScore,
       gradeLevel,
+      gradeTier: getGradeTierName(gradeLevel),
       at: nowMs,
     };
 
@@ -310,7 +337,7 @@ export function createGameService(db, deps = {}) {
           vaultAfter: finalScore,
           streakBefore: sessionRow.streak,
           streakAfter: 0,
-          details: { reason, finalScore, gradeLevel },
+          details: { reason, finalScore, gradeLevel, gradeTier: getGradeTierName(gradeLevel) },
         },
         nowMs
       );
@@ -338,9 +365,7 @@ export function createGameService(db, deps = {}) {
           .run();
 
         await db
-          .prepare(
-            `UPDATE entries SET status = 'COMPLETED', updated_at = ? WHERE id = ?`
-          )
+          .prepare(`UPDATE entries SET status = 'COMPLETED', updated_at = ? WHERE id = ?`)
           .bind(nowMs, sessionRow.entry_id)
           .run();
       } else {
@@ -362,6 +387,9 @@ export function createGameService(db, deps = {}) {
     const row = await db.prepare('SELECT * FROM sessions WHERE id = ?').bind(sessionId).first();
     if (!row) return null;
     const state = JSON.parse(row.state_json);
+    if (!Number.isInteger(state.normalDrawCount)) {
+      state.normalDrawCount = row.draw_count;
+    }
 
     // Auto-activate READY session if client stalled past readyMaxWaitMs
     if (row.status === 'READY' && nowMs - row.created_at > GAME_CONFIG.readyMaxWaitMs) {
@@ -379,9 +407,12 @@ export function createGameService(db, deps = {}) {
 
     if (row.status === 'ACTIVE') {
       advanceClock(state, nowMs);
-      const threshold = useGrace ? -GAME_CONFIG.networkGraceMs : 0;
-      if (checkTimeout && state.clock.remainingMs <= threshold) {
-        const finalized = await finalizeSession(row, state, nowMs, 'TIMEOUT');
+      // Never grant +0.5s grace if dynamite explosion explicitly blew timer to 0!
+      const allowGrace = useGrace && !state.clock.zeroedByPenalty;
+      const threshold = allowGrace ? -GAME_CONFIG.networkGraceMs : 0;
+      if (checkTimeout && !state.clock.cutscenePaused && state.clock.remainingMs <= threshold) {
+        const reason = state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
+        const finalized = await finalizeSession(row, state, nowMs, reason);
         return { ...finalized, timedOut: true };
       }
     }
@@ -418,6 +449,7 @@ export function createGameService(db, deps = {}) {
   return {
     async getPublicConfig() {
       const settings = await loadSettings(db);
+      // Note: NEVER expose settings.entry_code here so unpaid outsiders cannot read it from DevTools!
       return {
         ok: true,
         config: {
@@ -428,6 +460,7 @@ export function createGameService(db, deps = {}) {
           mainDurationMs: GAME_CONFIG.mainDurationMs,
           maxPracticePlays: GAME_CONFIG.maxPracticePlays,
           maxInventorySlots: GAME_CONFIG.maxInventorySlots,
+          entryCodeRequired: true,
           entryExpiryMinutes: settings.entry_expiry_minutes,
           ranges: {
             grade_min: settings.grade_min,
@@ -437,6 +470,7 @@ export function createGameService(db, deps = {}) {
             number_min: settings.number_min,
             number_max: settings.number_max,
           },
+          gradeBoundaries: GRADE_BOUNDARIES,
           items: ITEM_ORDER.map((id) => ({
             id: ITEMS[id].id,
             name: ITEMS[id].name,
@@ -452,6 +486,15 @@ export function createGameService(db, deps = {}) {
     async createEntry(input) {
       const nowMs = now();
       const settings = await loadSettings(db);
+
+      // 1. Validate booth entry fixed code FIRST so unpaid outsiders cannot probe or pollute student records
+      const codeCheck = verifyEntryCode(input?.entryCode, settings.entry_code);
+      if (!codeCheck.ok) {
+        const status = codeCheck.code === 'ENTRY_CODE_REQUIRED' ? 400 : 403;
+        return { status, body: { ok: false, code: codeCheck.code, message: codeCheck.error } };
+      }
+
+      // 2. Validate student grade/class/number/name
       const validation = validateStudentInput(input || {}, settings);
       if (!validation.ok) {
         return { status: 400, body: { ok: false, code: 'INVALID_INPUT', message: validation.error } };
@@ -462,7 +505,7 @@ export function createGameService(db, deps = {}) {
 
       const allowedPlays = 1 + (allowance.extra_plays || 0);
       if ((allowance.main_plays_used || 0) >= allowedPlays) {
-        // Check if student currently has an unfinished MAIN session to resume?
+        // Check if student currently has an unfinished MAIN session to resume
         const activeMain = await db
           .prepare(
             `SELECT * FROM sessions WHERE student_id = ? AND mode = 'MAIN' AND status != 'FINISHED' ORDER BY created_at DESC LIMIT 1`
@@ -652,7 +695,7 @@ export function createGameService(db, deps = {}) {
             body: {
               ok: true,
               state: 'EXPIRED',
-              message: '대기 시간이 만료되었어요. 학번을 다시 입력해 주세요.',
+              message: '대기 시간이 만료되었어요. 학번과 입장 코드를 다시 입력해 주세요.',
             },
           };
         }
@@ -663,7 +706,7 @@ export function createGameService(db, deps = {}) {
             body: {
               ok: true,
               state: 'EXPIRED',
-              message: '대기 시간이 만료되었어요. 학번을 다시 입력해 주세요.',
+              message: '대기 시간이 만료되었어요. 학번과 입장 코드를 다시 입력해 주세요.',
             },
           };
         }
@@ -719,7 +762,7 @@ export function createGameService(db, deps = {}) {
           body: {
             ok: false,
             code: 'ENTRY_EXPIRED',
-            message: '대기 시간이 만료되었어요. 학번을 다시 입력해 주세요.',
+            message: '대기 시간이 만료되었어요. 학번과 입장 코드를 다시 입력해 주세요.',
           },
         };
       }
@@ -768,7 +811,6 @@ export function createGameService(db, deps = {}) {
           .run();
 
         if ((claim.meta?.changes ?? 0) === 0) {
-          // Roll back practice increment
           await db
             .prepare(
               `UPDATE allowances SET practice_plays_used = MAX(0, practice_plays_used - 1), updated_at = ? WHERE student_id = ?`
@@ -955,7 +997,8 @@ export function createGameService(db, deps = {}) {
           },
         };
       }
-      const finalized = await finalizeSession(loaded.session, loaded.state, nowMs, 'TIMEOUT');
+      const reason = loaded.state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
+      const finalized = await finalizeSession(loaded.session, loaded.state, nowMs, reason);
       return {
         status: 200,
         body: {
@@ -973,7 +1016,10 @@ export function createGameService(db, deps = {}) {
         return { status: 400, body: { ok: false, code: 'INVALID_SEQ', message: '유효한 요청 번호(seq)가 필요합니다.' } };
       }
 
-      const loaded = await loadSessionAndAdvance(sessionId, nowMs, { checkTimeout: true, useGrace: true });
+      const loaded = await loadSessionAndAdvance(sessionId, nowMs, {
+        checkTimeout: actionType !== 'CUTSCENE_END',
+        useGrace: actionType === 'PREDICT' || actionType === 'CASHOUT',
+      });
       if (!loaded) {
         return { status: 404, body: { ok: false, code: 'SESSION_NOT_FOUND', message: '세션을 찾을 수 없어요.' } };
       }
@@ -1021,6 +1067,21 @@ export function createGameService(db, deps = {}) {
         state.clock.cutsceneMaxUntil = 0;
         state.clock.lastTickAt = nowMs;
         session.last_seq = seq;
+
+        // If Dynamite explosion (or elapsed clock) dropped remainingMs to <= 0, immediately end game!
+        if (state.clock.remainingMs <= 0) {
+          const reason = state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
+          const finalized = await finalizeSession(session, state, nowMs, reason);
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              timedOut: true,
+              session: serializeSessionForClient(finalized.session, finalized.state, nowMs),
+            },
+          };
+        }
+
         await saveSession(session, state, nowMs);
         return {
           status: 200,
@@ -1028,11 +1089,23 @@ export function createGameService(db, deps = {}) {
         };
       }
 
-      // If another action comes in while cutscenePaused, resume clock cleanly at nowMs
+      // If another action comes in while cutscenePaused, resume clock cleanly and check 0s penalty first!
       if (state.clock.cutscenePaused) {
         state.clock.cutscenePaused = false;
         state.clock.cutsceneMaxUntil = 0;
         state.clock.lastTickAt = nowMs;
+        if (state.clock.remainingMs <= 0) {
+          const reason = state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
+          const finalized = await finalizeSession(session, state, nowMs, reason);
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              timedOut: true,
+              session: serializeSessionForClient(finalized.session, finalized.state, nowMs),
+            },
+          };
+        }
       }
 
       // STORE ACTIONS (MAIN ONLY)
@@ -1217,37 +1290,50 @@ export function createGameService(db, deps = {}) {
         state.clock.lastTickAt = nowMs;
 
         const effectResult = { itemId, itemName: item.name, cutsceneMs: item.cutsceneMs };
+        let adminOnlyLogDetails = null;
 
         if (itemId === 'ice') {
-          state.clock.freezeMs += item.freezeMs;
+          state.clock.freezeMs += item.freezeMs; // Cumulative with Dynamite dud!
           effectResult.freezeMs = item.freezeMs;
-          effectResult.message = '타이머가 5초 동안 얼어붙었어요!';
+          effectResult.totalFreezeMs = Math.round(state.clock.freezeMs);
+          effectResult.message = '타이머가 5초 동안 완전히 멈춰요!';
         } else if (itemId === 'battery') {
           state.clock.remainingMs += item.bonusMs; // Can exceed 30s!
+          state.clock.zeroedByPenalty = false;
           effectResult.bonusMs = item.bonusMs;
-          effectResult.message = '남은 시간이 +10초 충전되었어요!';
+          effectResult.message = '남은 시간이 즉시 +10초 충전되었어요!';
         } else if (itemId === 'dynamite') {
           const exploded = cryptoRandomFloat(itemRng) < item.explodeProb;
           effectResult.exploded = exploded;
           if (exploded) {
             state.clock.remainingMs = Math.max(0, state.clock.remainingMs - item.explodePenaltyMs);
+            if (state.clock.remainingMs <= 0) {
+              state.clock.remainingMs = 0;
+              state.clock.zeroedByPenalty = true;
+            }
             effectResult.deltaMs = -item.explodePenaltyMs;
-            effectResult.message = '쾅! 다이너마이트가 폭발해 -7초!';
+            effectResult.willFinishAfterCutscene = state.clock.remainingMs <= 0;
+            effectResult.message =
+              state.clock.remainingMs <= 0
+                ? '쾅! 다이너마이트 폭발로 시간이 0초가 되었어요!'
+                : '쾅! 다이너마이트가 폭발해 -7초!';
           } else {
-            state.clock.freezeMs += item.dudFreezeMs;
+            state.clock.freezeMs += item.dudFreezeMs; // Cumulative with Ice!
             effectResult.freezeMs = item.dudFreezeMs;
+            effectResult.totalFreezeMs = Math.round(state.clock.freezeMs);
             effectResult.message = '휴... 불발! 타이머가 7초 동안 정지해요!';
           }
         } else if (itemId === 'black_dice') {
           const roll = cryptoRandomInt(1, 6, itemRng);
           state.blackDicePending = roll;
           effectResult.roll = roll;
-          effectResult.message = `검은 주사위 ${roll}! 다음 승리 시 즉시 ${roll}연승 처리!`;
+          effectResult.message = `검은 주사위 ${roll}! 다음 첫 예측 적중 시 +${roll}연승 점프!`;
         } else if (itemId === 'old_phone') {
-          // Pick random future offset in 1..5 not already committed (expand if all 1..5 committed)
+          // Pick random unreserved offset among future normal cards 1..5
+          const baseNormalDraws = state.normalDrawCount || 0;
           const available = [];
           for (let off = item.minOffset; off <= item.maxOffset; off++) {
-            const target = session.draw_count + off;
+            const target = baseNormalDraws + off;
             if (!state.phoneCommitments[target]) available.push(off);
           }
           let offset;
@@ -1255,26 +1341,29 @@ export function createGameService(db, deps = {}) {
             offset = available[cryptoRandomInt(0, available.length - 1, itemRng)];
           } else {
             let off = item.maxOffset + 1;
-            while (state.phoneCommitments[session.draw_count + off]) off++;
+            while (state.phoneCommitments[baseNormalDraws + off]) off++;
             offset = off;
           }
-          const targetDraw = session.draw_count + offset;
+          const targetNormalDraw = baseNormalDraws + offset;
           const futureCard = drawUniformCard(cardRng);
           const band = getCardBand(futureCard.rank);
-          state.phoneCommitments[targetDraw] = {
+          state.phoneCommitments[targetNormalDraw] = {
             rank: futureCard.rank,
             suit: futureCard.suit,
             band,
           };
-          state.phoneHints.push({ targetDraw, band, fulfilled: false });
+          state.phoneHints.push({ targetNormalDraw, band, fulfilled: false });
+
+          // Client response strictly contains ONLY offset & band (ZERO rank/suit leakage!)
           effectResult.offset = offset;
-          effectResult.targetDraw = targetDraw;
+          effectResult.drawsAhead = offset;
           effectResult.band = band;
           effectResult.bandLabel = band === 'HIGH_BAND' ? '높은 구간 (9~A)' : '낮은 구간 (2~8)';
-          effectResult.message = `${offset}장 뒤 카드: ${effectResult.bandLabel}`;
+          effectResult.message = `${offset}번째 일반 카드: ${effectResult.bandLabel}`;
+          adminOnlyLogDetails = { ...effectResult, targetNormalDraw };
         } else if (itemId === 'gold_chip') {
           state.goldChipActive = true;
-          effectResult.message = '다음 승리 팟 획득량 2배! (패배 시 금고 -50%)';
+          effectResult.message = '다음 예측 적중 시 판돈 증가량 2배! (PUSH 이월 · 실패 시 금고 -50%)';
         } else if (itemId === 'rusty_coin') {
           const isHeads = cryptoRandomFloat(itemRng) < item.headsProb;
           const face = isHeads ? 'HEADS' : 'TAILS';
@@ -1285,14 +1374,14 @@ export function createGameService(db, deps = {}) {
           effectResult.face = face;
           effectResult.durationMs = item.durationMs;
           effectResult.message = isHeads
-            ? '앞면! 5초 동안 승률 90% 황금 버프!'
-            : '뒷면... 5초 동안 패배 확률 90% 저주!';
+            ? '앞면! 5초 동안 적중률 90% 황금 버프!'
+            : '뒷면... 5초 동안 실패율 90% 저주!';
         } else if (itemId === 'lottery') {
           const stepsCount = Math.floor((item.maxReward - item.minReward) / item.step);
           const reward = item.minReward + cryptoRandomInt(0, stepsCount, itemRng) * item.step;
           session.vault += reward;
           effectResult.reward = reward;
-          effectResult.message = `복권 당첨! +${reward}점이 금고로 직행했어요!`;
+          effectResult.message = `복권 당첨! +${reward}점이 금고로 즉시 적립되었어요!`;
         }
 
         state.lastEvent = {
@@ -1322,13 +1411,11 @@ export function createGameService(db, deps = {}) {
             vaultAfter: session.vault,
             streakBefore,
             streakAfter: session.streak,
-            details: effectResult,
+            details: adminOnlyLogDetails || effectResult,
           },
           nowMs
         );
 
-        // If dynamite explosion reduced remaining time to 0, finalize after cutscene or check?
-        // Keep clock at 0; cutscene plays and then next sync/finish ends cleanly (or if already 0, allow cutscene to show explosion first!).
         return {
           status: 200,
           body: {
@@ -1349,7 +1436,7 @@ export function createGameService(db, deps = {}) {
             body: {
               ok: false,
               code: 'CASHOUT_LOCKED_BY_DICE',
-              message: `검은 주사위 패널티: ${state.diceLockWinsNeeded}연승 더 성공해야 CASH OUT 할 수 있어요.`,
+              message: `검은 주사위 벌칙: ${state.diceLockWinsNeeded}번 더 맞혀야 CASH OUT 할 수 있어요.`,
             },
           };
         }
@@ -1434,8 +1521,7 @@ export function createGameService(db, deps = {}) {
         const vaultBefore = session.vault;
         const streakBefore = session.streak;
 
-        const nextDrawIndex = session.draw_count + 1;
-        session.draw_count = nextDrawIndex;
+        session.draw_count += 1;
         // Every card draw resets the 1-item-per-draw flag
         state.itemUsedThisDraw = false;
 
@@ -1443,36 +1529,47 @@ export function createGameService(db, deps = {}) {
         const ticketsDelta = session.mode === 'MAIN' ? GAME_CONFIG.ticketsPerDraw : 0;
         session.tickets += ticketsDelta;
 
-        const committedCard = state.phoneCommitments[nextDrawIndex] || null;
-
-        // Check JOKER TRAP (MAIN mode only, vault >= minVaultToArm, never override a phone-committed card)
+        // Check JOKER TRAP (MAIN mode only):
+        // - vault < 200 => 0% (no accumulation, no trigger)
+        // - Before 1st trigger & vault >= 200 => +2% per draw up to 20% cap
+        // - After 1st trigger => fixed 2% when vault >= 200, 0% when vault < 200
         let jokerTriggered = false;
+        let rolledJokerProb = 0;
         if (session.mode === 'MAIN' && session.vault >= JOKER_CONFIG.minVaultToArm) {
-          state.jokerProb = Math.min(
-            JOKER_CONFIG.maxProb,
-            Number(((state.jokerProb || 0) + JOKER_CONFIG.probStepPerDraw).toFixed(4))
-          );
-          if (!committedCard && cryptoRandomFloat(jokerRng) < state.jokerProb) {
+          if ((state.jokerTriggers || 0) === 0) {
+            state.jokerProb = Math.min(
+              JOKER_CONFIG.maxProb,
+              Number(((state.jokerProb || 0) + JOKER_CONFIG.probStepPerDraw).toFixed(4))
+            );
+            rolledJokerProb = state.jokerProb;
+          } else {
+            state.jokerProb = JOKER_CONFIG.postTriggerProb;
+            rolledJokerProb = JOKER_CONFIG.postTriggerProb;
+          }
+
+          if (cryptoRandomFloat(jokerRng) < rolledJokerProb) {
             jokerTriggered = true;
           }
         }
 
         if (jokerTriggered) {
-          const keepPct = Math.round((1 - JOKER_CONFIG.vaultWipeRatio) * 100);
-          const wipedVault = Math.floor((session.vault * keepPct) / 100);
+          // Remaining vault = Math.floor(vault * 0.1) (90% wiped, integer floor)
+          const wipedVault = Math.floor((session.vault * 10) / 100);
           const lostVault = session.vault - wipedVault;
           session.vault = wipedVault;
           state.jokerTriggers = (state.jokerTriggers || 0) + 1;
-          if (JOKER_CONFIG.resetProbOnTrigger) {
-            state.jokerProb = 0;
-          }
+          state.jokerProb = JOKER_CONFIG.postTriggerProb;
 
-          // Present a fresh normal card so play continues
+          // Important exceptions on Joker:
+          // - POT and streak remain untouched!
+          // - Black Dice (pending & 2-win lock) and Gold Chip remain untouched (no double penalty)!
+          // - Old Phone normalDrawCount is NOT incremented (Joker excluded from phone sequence count)!
+          // - Fresh normal card (2~A) automatically opens right after Joker!
           const freshCard = drawUniformCard(cardRng);
           session.current_rank = freshCard.rank;
           session.current_suit = freshCard.suit;
 
-          // Pause timer during Joker pop-up cutscene
+          // Pause 30s timer completely during Joker clown cutscene
           state.clock.cutscenePaused = true;
           state.clock.cutsceneMaxUntil = nowMs + JOKER_CONFIG.cutsceneMs + 1500;
           state.clock.lastTickAt = nowMs;
@@ -1509,7 +1606,7 @@ export function createGameService(db, deps = {}) {
               streakBefore,
               streakAfter: session.streak,
               ticketsDelta,
-              details: { lostVault, jokerTriggers: state.jokerTriggers },
+              details: { lostVault, jokerTriggers: state.jokerTriggers, rolledJokerProb },
             },
             nowMs
           );
@@ -1530,23 +1627,30 @@ export function createGameService(db, deps = {}) {
           };
         }
 
-        // Draw next normal card (respecting phone commitment, then rusty coin bias, else uniform)
+        // Normal card draw: increment normalDrawCount (Old Phone sequence index!)
+        const nextNormalDraw = (state.normalDrawCount || 0) + 1;
+        state.normalDrawCount = nextNormalDraw;
+
+        const committedCard = state.phoneCommitments[nextNormalDraw] || null;
+
+        // Draw next normal card:
+        // Priority 1: Old Phone reserved card (skips Rusty Coin!)
+        // Priority 2: Rusty Coin 5s active effect (with A/2 no-lose-card safety fallback!)
+        // Priority 3: Uniform independent 1/13 draw
         let nextCard;
         let usedPhoneProphecy = false;
         let usedRustyCoin = null;
 
         if (committedCard) {
           nextCard = { rank: committedCard.rank, suit: committedCard.suit };
-          delete state.phoneCommitments[nextDrawIndex];
+          delete state.phoneCommitments[nextNormalDraw];
           for (const hint of state.phoneHints) {
-            if (hint.targetDraw === nextDrawIndex) hint.fulfilled = true;
+            const target = hint.targetNormalDraw ?? hint.targetDraw;
+            if (target === nextNormalDraw) hint.fulfilled = true;
           }
           usedPhoneProphecy = true;
         } else if (state.rustyCoin && state.rustyCoin.remainingMs > 0) {
           const face = state.rustyCoin.face;
-          const winProb = face === 'HEADS' ? ITEMS.rusty_coin.headsWinProb : ITEMS.rusty_coin.tailsWinProb;
-          const wantWin = cryptoRandomFloat(itemRng) < winProb;
-
           const winRanks = [];
           const loseRanks = [];
           for (let rk = MIN_RANK; rk <= MAX_RANK; rk++) {
@@ -1557,11 +1661,35 @@ export function createGameService(db, deps = {}) {
             }
           }
 
-          const pool = wantWin ? winRanks : loseRanks.length > 0 ? loseRanks : [prevRank];
-          const chosenRank = pool[cryptoRandomInt(0, pool.length - 1, cardRng)];
-          const chosenSuit = SUITS[cryptoRandomInt(0, SUITS.length - 1, cardRng)];
-          nextCard = { rank: chosenRank, suit: chosenSuit };
-          usedRustyCoin = { face, wantWin };
+          // Exception 3: Current card is A (LOW) or 2 (HIGH) -> physically 0 losing ranks exist!
+          if (loseRanks.length === 0) {
+            if (face === 'TAILS') {
+              // Spec explicit rule: on A or 2 when TAILS is active, perform normal 1/13 uniform draw (PUSH possible)
+              nextCard = drawUniformCard(cardRng);
+              usedRustyCoin = { face, fallbackUniform: true };
+            } else {
+              // HEADS: 90% win from winRanks; 10% non-win branch safely falls back to normal uniform draw
+              const wantWin = cryptoRandomFloat(itemRng) < ITEMS.rusty_coin.headsWinProb;
+              if (wantWin && winRanks.length > 0) {
+                const chosenRank = winRanks[cryptoRandomInt(0, winRanks.length - 1, cardRng)];
+                const chosenSuit = SUITS[cryptoRandomInt(0, SUITS.length - 1, cardRng)];
+                nextCard = { rank: chosenRank, suit: chosenSuit };
+                usedRustyCoin = { face, wantWin: true };
+              } else {
+                nextCard = drawUniformCard(cardRng);
+                usedRustyCoin = { face, wantWin: false, fallbackUniform: true };
+              }
+            }
+          } else {
+            // Normal card (3..13): 90:10 (HEADS) or 10:90 (TAILS) without PUSH
+            const winProb = face === 'HEADS' ? ITEMS.rusty_coin.headsWinProb : ITEMS.rusty_coin.tailsWinProb;
+            const wantWin = cryptoRandomFloat(itemRng) < winProb;
+            const pool = wantWin ? winRanks : loseRanks;
+            const chosenRank = pool[cryptoRandomInt(0, pool.length - 1, cardRng)];
+            const chosenSuit = SUITS[cryptoRandomInt(0, SUITS.length - 1, cardRng)];
+            nextCard = { rank: chosenRank, suit: chosenSuit };
+            usedRustyCoin = { face, wantWin };
+          }
         } else {
           nextCard = drawUniformCard(cardRng);
         }
@@ -1573,14 +1701,17 @@ export function createGameService(db, deps = {}) {
         let gain = 0;
         let isJackpot = false;
         let blackDiceTriggered = null;
+        let blackDiceExpiredNoPenalty = false;
         let blackDicePenaltyLostVault = 0;
         let goldChipUsed = false;
+        let goldChipCarriedOver = false;
         let goldChipPenaltyLostVault = 0;
 
         if (outcome === 'WIN') {
           const hadDiceLock = state.diceLockWinsNeeded > 0;
           const steps = state.blackDicePending > 0 ? state.blackDicePending : 1;
           const doubleGain = Boolean(state.goldChipActive);
+          // Note: difficulty factor `d` ALWAYS uses original card probability (Section 4.3), even under Rusty Coin!
           gain = calculateWinGain(prevRank, choice, session.streak, steps, doubleGain);
 
           session.streak += steps;
@@ -1598,43 +1729,58 @@ export function createGameService(db, deps = {}) {
           if (state.blackDicePending > 0) {
             blackDiceTriggered = state.blackDicePending;
             state.blackDicePending = 0;
-            // Penalty: CASH OUT locked until 2 more consecutive High/Low wins
+            // Penalty after jump: CASH OUT locked until 2 more High/Low wins
             state.diceLockWinsNeeded = ITEMS.black_dice.lockWinsNeeded;
           } else if (hadDiceLock) {
             state.diceLockWinsNeeded = Math.max(0, state.diceLockWinsNeeded - 1);
           }
         } else if (outcome === 'PUSH') {
-          // Pot & streak unchanged, +1 ticket already awarded in MAIN!
-          // Check 검은 주사위 2-win penalty lock: PUSH fails the penalty and removes 60% of vault!
+          // 1) If Black Dice was waiting on its FIRST prediction: expires WITHOUT 60% penalty!
+          if (state.blackDicePending > 0) {
+            state.blackDicePending = 0;
+            blackDiceExpiredNoPenalty = true;
+          }
+
+          // 2) If Black Dice 2-win lock penalty was active: PUSH counts as failure!
+          //    Resets pot=100, streak=0 AND removes 60% of vault (remaining = Math.floor(vault * 0.4))!
           if (state.diceLockWinsNeeded > 0) {
-            const keepPct = Math.round((1 - ITEMS.black_dice.failVaultLossRatio) * 100);
-            const keptVault = Math.floor((session.vault * keepPct) / 100);
+            session.pot = GAME_CONFIG.basePot;
+            session.streak = 0;
+            const keptVault = Math.floor((session.vault * 40) / 100);
             blackDicePenaltyLostVault = session.vault - keptVault;
             session.vault = keptVault;
             state.diceLockWinsNeeded = 0;
+          }
+
+          // 3) Gold Chip on PUSH: NEVER penalizes and NEVER disappears — carries over to next prediction!
+          if (state.goldChipActive) {
+            goldChipCarriedOver = true;
           }
         } else {
           // LOSE
           session.pot = GAME_CONFIG.basePot;
           session.streak = 0;
 
+          // If Black Dice was waiting on its FIRST prediction: expires WITHOUT 60% penalty!
           if (state.blackDicePending > 0) {
             state.blackDicePending = 0;
+            blackDiceExpiredNoPenalty = true;
           }
 
+          // Sequential penalty deduction when BOTH Black Dice lock (60%) and Gold Chip (50%) fail together:
+          // Step 1: afterDice = Math.floor(vault * 0.4)
+          // Step 2: afterChip = Math.floor(afterDice * 0.5)
           if (state.diceLockWinsNeeded > 0) {
-            const keepPct = Math.round((1 - ITEMS.black_dice.failVaultLossRatio) * 100);
-            const keptVault = Math.floor((session.vault * keepPct) / 100);
-            blackDicePenaltyLostVault = session.vault - keptVault;
-            session.vault = keptVault;
+            const afterDice = Math.floor((session.vault * 40) / 100);
+            blackDicePenaltyLostVault = session.vault - afterDice;
+            session.vault = afterDice;
             state.diceLockWinsNeeded = 0;
           }
 
           if (state.goldChipActive) {
-            const keepPct = Math.round((1 - ITEMS.gold_chip.failVaultLossRatio) * 100);
-            const keptVault = Math.floor((session.vault * keepPct) / 100);
-            goldChipPenaltyLostVault = session.vault - keptVault;
-            session.vault = keptVault;
+            const afterChip = Math.floor((session.vault * 50) / 100);
+            goldChipPenaltyLostVault = session.vault - afterChip;
+            session.vault = afterChip;
             state.goldChipActive = false;
           }
         }
@@ -1651,8 +1797,10 @@ export function createGameService(db, deps = {}) {
           usedPhoneProphecy,
           usedRustyCoin,
           blackDiceTriggered,
+          blackDiceExpiredNoPenalty,
           blackDicePenaltyLostVault,
           goldChipUsed,
+          goldChipCarriedOver,
           goldChipPenaltyLostVault,
           at: nowMs,
         };
@@ -1683,8 +1831,10 @@ export function createGameService(db, deps = {}) {
               usedPhoneProphecy,
               usedRustyCoin,
               blackDiceTriggered,
+              blackDiceExpiredNoPenalty,
               blackDicePenaltyLostVault,
               goldChipUsed,
+              goldChipCarriedOver,
               goldChipPenaltyLostVault,
             },
           },
@@ -1700,7 +1850,9 @@ export function createGameService(db, deps = {}) {
             nextCard,
             isJackpot,
             blackDiceTriggered,
+            blackDiceExpiredNoPenalty,
             blackDicePenaltyLostVault,
+            goldChipCarriedOver,
             goldChipPenaltyLostVault,
             session: serializeSessionForClient(session, state, nowMs),
           },

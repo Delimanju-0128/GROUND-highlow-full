@@ -4,348 +4,374 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>GROUND 하이로우 — CODRISM</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23221b17' stroke='%23e8be59' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23f2cf78'%3E♠%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23191213' stroke='%23e8be59' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23f2cf78'%3E♠%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div id="app" class="app-root">
-    <!-- Persistent Audio Toggle -->
-    <button id="mute-btn" class="mute-btn" type="button" aria-label="사운드 켜기/끄기" title="사운드 켜기/끄기">
-      <span id="mute-icon">🔊</span>
-    </button>
-
-    <!-- 6.1 FIRST SCREEN -->
-    <section id="screen-first" class="screen screen-card-wrap active" aria-label="시작 화면">
-      <div class="table-plaque">
-        <div class="ornate-corner tl"></div>
-        <div class="ornate-corner tr"></div>
-        <div class="ornate-corner bl"></div>
-        <div class="ornate-corner br"></div>
-        <div class="brand-badges">
-          <span class="badge-gold">BOOTH · GROUND</span>
-          <span class="badge-dark">CLUB · CODRISM</span>
+    <div class="mobile-frame">
+      <!-- Non-overlapping Mobile Top Utility Bar -->
+      <header class="mobile-topbar">
+        <div class="topbar-brand">
+          <span class="topbar-booth">GROUND</span>
+          <span class="topbar-sep">·</span>
+          <span class="topbar-club">CODRISM</span>
         </div>
-        <div class="hero-emblem" id="hero-emblem"></div>
-        <h1 class="hero-title">GROUND 하이로우</h1>
-        <p class="hero-notice">참가비를 내고 학번으로 시작해요.<br />본게임 전에 연습을 최대 5번 할 수 있어요.</p>
-        <button id="btn-first-start" class="btn-primary btn-gold-3d" type="button">시작하기</button>
-      </div>
-    </section>
-
-    <!-- 6.3 ENTRY SCREEN -->
-    <section id="screen-entry" class="screen screen-card-wrap" aria-label="학번 입력 화면">
-      <div class="table-plaque entry-plaque">
-        <div class="ornate-corner tl"></div>
-        <div class="ornate-corner tr"></div>
-        <div class="ornate-corner bl"></div>
-        <div class="ornate-corner br"></div>
-        <div class="screen-header-row">
-          <button id="btn-entry-back" class="btn-ghost-sm" type="button">← 처음</button>
-          <span class="badge-gold">학번 · 이름 입력</span>
+        <div class="topbar-right">
+          <span id="net-connecting-pill" class="net-pill hidden" role="status">연결 중…</span>
+          <button id="mute-btn" class="mute-btn" type="button" aria-label="사운드 켜기/끄기" title="사운드 켜기/끄기">
+            <span id="mute-icon">🔊</span>
+          </button>
         </div>
+      </header>
 
-        <form id="entry-form" class="entry-form" novalidate>
-          <div class="field-group">
-            <label class="field-label">학년</label>
-            <div id="grade-buttons" class="grade-grid" role="radiogroup" aria-label="학년 선택"></div>
+      <!-- 6.1 FIRST SCREEN -->
+      <section id="screen-first" class="screen screen-card-wrap active" aria-label="시작 화면">
+        <div class="table-plaque">
+          <div class="ornate-corner tl"></div>
+          <div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div>
+          <div class="ornate-corner br"></div>
+          <div class="brand-badges">
+            <span class="badge-gold">BOOTH · GROUND</span>
+            <span class="badge-crimson">CASINO HIGH-LOW</span>
+          </div>
+          <div class="hero-emblem" id="hero-emblem"></div>
+          <h1 class="hero-title">GROUND 하이로우</h1>
+          <p class="hero-notice">참가비를 내고 학번으로 시작해요.<br />본게임 전에 연습을 최대 5번 할 수 있어요.</p>
+          <button id="btn-first-start" class="btn-primary btn-gold-3d" type="button">시작하기</button>
+        </div>
+      </section>
+
+      <!-- 6.3 ENTRY SCREEN (Grade 1~3, Class 1~10, Number 1~35, Name, Entry Code) -->
+      <section id="screen-entry" class="screen screen-card-wrap" aria-label="학번 및 입장 코드 입력 화면">
+        <div class="table-plaque entry-plaque">
+          <div class="ornate-corner tl"></div>
+          <div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div>
+          <div class="ornate-corner br"></div>
+          <div class="screen-header-row">
+            <button id="btn-entry-back" class="btn-ghost-sm" type="button">← 처음</button>
+            <span class="badge-gold">학번 · 입장 코드</span>
           </div>
 
-          <div class="field-row-2">
+          <form id="entry-form" class="entry-form" novalidate>
             <div class="field-group">
-              <label class="field-label" for="select-class">반</label>
-              <select id="select-class" class="field-select"></select>
+              <label class="field-label">학년</label>
+              <div id="grade-buttons" class="grade-grid" role="radiogroup" aria-label="학년 선택"></div>
             </div>
-            <div class="field-group">
-              <label class="field-label" for="select-number">번호</label>
-              <select id="select-number" class="field-select"></select>
-            </div>
-          </div>
 
-          <div class="field-group">
-            <label class="field-label" for="input-name">이름 (한글·영문 1~10자)</label>
-            <input
-              id="input-name"
-              class="field-input"
-              type="text"
-              maxlength="10"
-              autocomplete="off"
-              placeholder="예: 홍길동"
-            />
-          </div>
-
-          <div class="id-preview-box">
-            <span class="preview-caption">표시 학번</span>
-            <strong id="entry-preview-text" class="preview-value">10101_</strong>
-          </div>
-
-          <div id="entry-error" class="alert-box hidden" role="alert"></div>
-
-          <button id="btn-entry-submit" class="btn-primary btn-gold-3d" type="submit">입력 확인</button>
-        </form>
-      </div>
-    </section>
-
-    <!-- 6.3a WAITING SCREEN -->
-    <section id="screen-waiting" class="screen screen-card-wrap" aria-label="대기 화면">
-      <div class="table-plaque waiting-plaque">
-        <div class="ornate-corner tl"></div>
-        <div class="ornate-corner tr"></div>
-        <div class="ornate-corner bl"></div>
-        <div class="ornate-corner br"></div>
-        <div class="brand-badges">
-          <span class="badge-gold">GROUND</span>
-          <span class="badge-dark">대기실</span>
-        </div>
-
-        <div class="player-id-banner">
-          <span class="id-caption">참가자</span>
-          <div id="waiting-display-name" class="id-big">10506_홍길동</div>
-        </div>
-
-        <div class="practice-meter">
-          <span class="meter-label">연습 남은 횟수</span>
-          <strong id="waiting-practice-count" class="meter-value">5/5</strong>
-        </div>
-
-        <div class="waiting-rules-hint">
-          본게임에서는 상점·아이템·조커 함정이 활성화돼요.<br />
-          연습 모드에서는 기본 카드 규칙만 익힐 수 있어요.
-        </div>
-
-        <div class="waiting-actions">
-          <button id="btn-start-practice" class="btn-secondary btn-wood-3d" type="button">연습하기</button>
-          <button id="btn-start-main" class="btn-primary btn-gold-3d" type="button">본게임 시작</button>
-        </div>
-
-        <div id="waiting-error" class="alert-box hidden" role="alert"></div>
-      </div>
-    </section>
-
-    <!-- 6.4 MAIN / PRACTICE 3D TABLETOP SCREEN -->
-    <section id="screen-game" class="screen screen-tabletop" aria-label="하이로우 게임 테이블">
-      <div id="tabletop-stage" class="tabletop-stage">
-        <!-- Practice Top Banner -->
-        <div id="practice-top-bar" class="practice-top-bar hidden">
-          <span id="practice-badge-top">연습 1/5</span>
-          <span class="practice-warn-text">연습 모드에서는 아이템 사용 불가</span>
-        </div>
-
-        <!-- TOP-LEFT: Silver Metal Safe / Vault -->
-        <div id="prop-safe" class="prop-safe" aria-label="금고 점수">
-          <div id="safe-svg-wrap" class="safe-svg-wrap"></div>
-          <div class="safe-readout">
-            <span class="prop-label">VAULT</span>
-            <strong id="vault-value" class="vault-num">0</strong>
-          </div>
-          <div id="safe-float-layer" class="float-layer"></div>
-        </div>
-
-        <!-- TOP-CENTER: Player Pill & Joker/Status -->
-        <div class="prop-hud-center">
-          <div class="hud-player-row">
-            <span id="hud-display-name" class="hud-name">10506_홍길동</span>
-            <span id="hud-mode-pill" class="hud-mode-pill">본게임</span>
-          </div>
-          <div id="hud-effects-row" class="hud-effects-row"></div>
-        </div>
-
-        <!-- TOP-RIGHT: Metallic Gold Digital Timer -->
-        <div id="prop-timer" class="prop-timer" aria-label="남은 시간">
-          <div class="timer-pedestal">
-            <div id="timer-chassis" class="timer-chassis">
-              <div class="timer-bezel">
-                <div id="timer-digits" class="timer-digits">00:30</div>
+            <div class="field-row-2">
+              <div class="field-group">
+                <label class="field-label" for="select-class">반</label>
+                <select id="select-class" class="field-select"></select>
               </div>
-              <div id="timer-frost-overlay" class="timer-frost-overlay hidden"></div>
-              <div id="timer-rate-badge" class="timer-rate-badge hidden">0.5x</div>
+              <div class="field-group">
+                <label class="field-label" for="select-number">번호</label>
+                <select id="select-number" class="field-select"></select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-name">이름 (한글·영문 1~10자)</label>
+              <input
+                id="input-name"
+                class="field-input"
+                type="text"
+                maxlength="10"
+                autocomplete="off"
+                placeholder="예: 김은주"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-entry-code">입장 코드 (참가비 확인)</label>
+              <input
+                id="input-entry-code"
+                class="field-input code-input"
+                type="text"
+                maxlength="24"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="담당자에게 안내받은 입장 코드"
+              />
+            </div>
+
+            <div class="id-preview-box">
+              <span class="preview-caption">표시명</span>
+              <strong id="entry-preview-text" class="preview-value">10101_</strong>
+            </div>
+
+            <div id="entry-error" class="alert-box hidden" role="alert"></div>
+
+            <button id="btn-entry-submit" class="btn-primary btn-gold-3d" type="submit">입력 확인</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 6.3a WAITING SCREEN -->
+      <section id="screen-waiting" class="screen screen-card-wrap" aria-label="대기 화면">
+        <div class="table-plaque waiting-plaque">
+          <div class="ornate-corner tl"></div>
+          <div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div>
+          <div class="ornate-corner br"></div>
+          <div class="brand-badges">
+            <span class="badge-gold">GROUND</span>
+            <span class="badge-crimson">대기실</span>
+          </div>
+
+          <div class="player-id-banner">
+            <span class="id-caption">참가자 표시명</span>
+            <div id="waiting-display-name" class="id-big">10506_김은주</div>
+          </div>
+
+          <div class="practice-meter">
+            <span class="meter-label">연습 남은 횟수</span>
+            <strong id="waiting-practice-count" class="meter-value">5/5</strong>
+          </div>
+
+          <div class="waiting-rules-hint">
+            본게임(1인 1판)에서는 상점·아이템 8종·조커 함정이 활성화돼요.<br />
+            연습 모드에서는 아이템·상점·조커 없이 기본 규칙을 익혀요.
+          </div>
+
+          <div class="waiting-actions">
+            <button id="btn-start-practice" class="btn-secondary btn-wood-3d" type="button">연습하기</button>
+            <button id="btn-start-main" class="btn-primary btn-gold-3d" type="button">본게임 시작</button>
+          </div>
+
+          <div id="waiting-error" class="alert-box hidden" role="alert"></div>
+        </div>
+      </section>
+
+      <!-- 6.4 MAIN / PRACTICE 3D TABLETOP SCREEN (Mobile Portrait Optimized) -->
+      <section id="screen-game" class="screen screen-tabletop" aria-label="하이로우 게임 테이블">
+        <div id="tabletop-stage" class="tabletop-stage">
+          <!-- Practice Top Banner (Always visible in Practice mode) -->
+          <div id="practice-top-bar" class="practice-top-bar hidden">
+            <span id="practice-badge-top">연습 1/5</span>
+            <span class="practice-warn-text">아이템 · STORE · 조커 비활성</span>
+          </div>
+
+          <!-- TOP HUD: Player Pill & Active Buff/Penalty Pills -->
+          <div class="prop-hud-center">
+            <div class="hud-player-row">
+              <span id="hud-display-name" class="hud-name">10506_김은주</span>
+              <span id="hud-mode-pill" class="hud-mode-pill">본게임</span>
+            </div>
+            <div id="hud-effects-row" class="hud-effects-row"></div>
+          </div>
+
+          <!-- TOP-LEFT: Silver Metal Safe / Vault -->
+          <div id="prop-safe" class="prop-safe" aria-label="금고 점수">
+            <div id="safe-svg-wrap" class="safe-svg-wrap"></div>
+            <div class="safe-readout">
+              <span class="prop-label">VAULT · 금고</span>
+              <strong id="vault-value" class="vault-num">0</strong>
+            </div>
+            <div id="safe-float-layer" class="float-layer"></div>
+          </div>
+
+          <!-- TOP-RIGHT: Rounded Metallic Gold Digital Timer (Red Digits) -->
+          <div id="prop-timer" class="prop-timer" aria-label="남은 시간">
+            <div class="timer-pedestal">
+              <div id="timer-chassis" class="timer-chassis">
+                <div class="timer-bezel">
+                  <div id="timer-digits" class="timer-digits">00:30</div>
+                </div>
+                <div id="timer-frost-overlay" class="timer-frost-overlay hidden"></div>
+                <div id="timer-rate-badge" class="timer-rate-badge hidden">0.5x</div>
+              </div>
             </div>
           </div>
-          <div id="timer-prop-fx" class="timer-prop-fx"></div>
-        </div>
 
-        <!-- CENTER: Ornate Dark Wood Table -->
-        <div id="wood-table" class="wood-table">
-          <div class="table-corner tl" id="table-corner-tl"></div>
-          <div class="table-corner tr" id="table-corner-tr"></div>
-          <div class="table-corner bl" id="table-corner-bl"></div>
-          <div class="table-corner br" id="table-corner-br"></div>
+          <!-- CENTER: Ornate Black Wood Table with Crimson Casino Trim -->
+          <div id="wood-table" class="wood-table">
+            <div class="table-corner tl" id="table-corner-tl"></div>
+            <div class="table-corner tr" id="table-corner-tr"></div>
+            <div class="table-corner bl" id="table-corner-bl"></div>
+            <div class="table-corner br" id="table-corner-br"></div>
 
-          <div class="table-inner-felt">
-            <div class="table-wood-planks">
-              <!-- Practice Table Watermark -->
-              <div id="practice-table-badge" class="practice-table-badge hidden">연습 1/5</div>
+            <div class="table-inner-felt">
+              <div class="table-wood-planks">
+                <!-- Practice Table Watermark -->
+                <div id="practice-table-badge" class="practice-table-badge hidden">연습 1/5</div>
 
-              <!-- Active Phone Prophecy Note -->
-              <div id="phone-hint-strip" class="phone-hint-strip hidden"></div>
+                <!-- Active Phone Prophecy Note -->
+                <div id="phone-hint-strip" class="phone-hint-strip hidden"></div>
 
-              <!-- Card Deck + Current Card Arena -->
-              <div class="card-arena">
-                <div class="deck-stack" aria-hidden="true">
-                  <div class="deck-card back-3"></div>
-                  <div class="deck-card back-2"></div>
-                  <div id="next-card-back" class="deck-card back-top">
-                    <div class="card-back-ornament"></div>
+                <!-- Card Deck + Current Card Arena -->
+                <div class="card-arena">
+                  <div class="deck-stack" aria-hidden="true">
+                    <div class="deck-card back-3"></div>
+                    <div class="deck-card back-2"></div>
+                    <div id="next-card-back" class="deck-card back-top">
+                      <div class="card-back-ornament"></div>
+                    </div>
+                  </div>
+
+                  <div class="active-card-slot">
+                    <div id="current-card" class="playing-card">
+                      <div class="card-corner top-left">
+                        <span class="c-rank">8</span>
+                        <span class="c-suit">♠</span>
+                      </div>
+                      <div class="card-center-suit">♠</div>
+                      <div class="card-corner bottom-right">
+                        <span class="c-rank">8</span>
+                        <span class="c-suit">♠</span>
+                      </div>
+                    </div>
+                    <div id="outcome-banner" class="outcome-banner hidden"></div>
                   </div>
                 </div>
 
-                <div class="active-card-slot">
-                  <div id="current-card" class="playing-card">
-                    <div class="card-corner top-left">
-                      <span class="c-rank">8</span>
-                      <span class="c-suit">♠</span>
-                    </div>
-                    <div class="card-center-suit">♠</div>
-                    <div class="card-corner bottom-right">
-                      <span class="c-rank">8</span>
-                      <span class="c-suit">♠</span>
-                    </div>
-                  </div>
-                  <div id="outcome-banner" class="outcome-banner hidden"></div>
+                <!-- Streak & Joker Probability Strip -->
+                <div class="streak-strip">
+                  <span id="streak-pill" class="streak-pill">연승 0 · ×1.0</span>
+                  <span id="joker-warn-pill" class="joker-warn-pill hidden">🃏 조커 0%</span>
+                </div>
+
+                <!-- Table Top-Right: POT Zone with Dynamic Stacked Coins & Chips -->
+                <div id="pot-zone" class="pot-zone">
+                  <div class="pot-frame-label">POT</div>
+                  <div id="pot-chips-visual" class="pot-chips-visual"></div>
+                  <div id="pot-value" class="pot-value">100</div>
                 </div>
               </div>
+            </div>
+          </div>
 
-              <!-- Streak & Multiplier Indicator -->
-              <div class="streak-strip">
-                <span id="streak-pill" class="streak-pill">연승 0 · x1.0</span>
-                <span id="joker-warn-pill" class="joker-warn-pill hidden">🃏 조커 0%</span>
+          <!-- BOTTOM-LEFT: STORE Cottage (Shake + Zoom-in) -->
+          <button id="prop-store" class="prop-store" type="button" aria-label="상점 열기">
+            <div id="store-svg-wrap" class="store-svg-wrap"></div>
+            <div id="store-ticket-badge" class="store-ticket-badge">🎟️ <span id="ticket-count">0</span></div>
+            <div id="store-disabled-tag" class="store-disabled-tag hidden">연습 불가</div>
+          </button>
+
+          <!-- BOTTOM-CENTER: 3-Slot Item Bar -->
+          <div id="prop-item-bar" class="prop-item-bar" aria-label="아이템 슬롯">
+            <div class="item-bar-header">
+              <span>아이템 바 (1회 뽑기당 1개)</span>
+              <span id="item-used-indicator" class="item-used-indicator hidden">이번 턴 사용됨</span>
+            </div>
+            <div id="item-slots" class="item-slots">
+              <button class="item-slot empty" data-slot="0" type="button" disabled><span class="slot-empty-txt">비어 있음</span></button>
+              <button class="item-slot empty" data-slot="1" type="button" disabled><span class="slot-empty-txt">비어 있음</span></button>
+              <button class="item-slot empty" data-slot="2" type="button" disabled><span class="slot-empty-txt">비어 있음</span></button>
+            </div>
+            <div id="item-bar-disabled-tag" class="item-bar-disabled-tag hidden">연습 모드 · 아이템 비활성</div>
+          </div>
+
+          <!-- THUMB ZONE CONTROLS: ▼ LOW / CASH OUT / ▲ HIGH (>= 56px tall) -->
+          <div class="controls-bar">
+            <button id="btn-low" class="ctrl-btn ctrl-low" type="button">
+              <span class="ctrl-main">▼ LOW</span>
+              <span id="low-preview" class="ctrl-sub">+50 (×1.0)</span>
+            </button>
+
+            <button id="btn-cashout" class="ctrl-btn ctrl-cashout" type="button">
+              <span class="ctrl-main">CASH OUT</span>
+              <span id="cashout-sub" class="ctrl-sub">금고 저장</span>
+            </button>
+
+            <button id="btn-high" class="ctrl-btn ctrl-high" type="button">
+              <span class="ctrl-main">▲ HIGH</span>
+              <span id="high-preview" class="ctrl-sub">+50 (×1.0)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- READY ~1s Intro Overlay -->
+        <div id="ready-overlay" class="full-overlay hidden">
+          <div class="ready-card">
+            <div id="ready-mode-label" class="ready-mode-label">본게임</div>
+            <div id="ready-text" class="ready-text">READY</div>
+          </div>
+        </div>
+
+        <!-- STORE Interior Overlay (Zoomed-in Cottage) -->
+        <div id="store-overlay" class="store-overlay hidden" role="dialog" aria-modal="true" aria-label="아이템 상점">
+          <div class="store-interior">
+            <div class="store-top-bar">
+              <div class="store-title-wrap">
+                <span class="store-sign">STORE</span>
+                <span id="store-rate-pill" class="store-slow-pill">⏱️ 0.5x 감속 중</span>
               </div>
-
-              <!-- Table Right: POT Zone with Dynamic Stacked Coins & Chips -->
-              <div id="pot-zone" class="pot-zone">
-                <div class="pot-frame-label">POT</div>
-                <div id="pot-chips-visual" class="pot-chips-visual"></div>
-                <div id="pot-value" class="pot-value">100</div>
+              <div class="store-stats">
+                <span id="store-timer-readout" class="store-timer-readout">00:30</span>
+                <span class="store-tickets-readout">🎟️ <strong id="store-ticket-count">0</strong></span>
               </div>
             </div>
-          </div>
-        </div>
 
-        <!-- BOTTOM-LEFT: Cozy STORE Cottage (Main game only) -->
-        <button id="prop-store" class="prop-store" type="button" aria-label="상점 열기">
-          <div id="store-svg-wrap" class="store-svg-wrap"></div>
-          <div id="store-ticket-badge" class="store-ticket-badge">🎟️ <span id="ticket-count">0</span></div>
-          <div id="store-disabled-tag" class="store-disabled-tag hidden">연습 불가</div>
-        </button>
-
-        <!-- BOTTOM-CENTER: 3-Slot Item Bar -->
-        <div id="prop-item-bar" class="prop-item-bar" aria-label="아이템 슬롯">
-          <div class="item-bar-header">
-            <span>아이템 슬롯 (1장당 1회)</span>
-            <span id="item-used-indicator" class="item-used-indicator hidden">이번 카드 사용 완료</span>
-          </div>
-          <div id="item-slots" class="item-slots">
-            <button class="item-slot empty" data-slot="0" type="button"><span class="slot-empty-txt">비어 있음</span></button>
-            <button class="item-slot empty" data-slot="1" type="button"><span class="slot-empty-txt">비어 있음</span></button>
-            <button class="item-slot empty" data-slot="2" type="button"><span class="slot-empty-txt">비어 있음</span></button>
-          </div>
-        </div>
-
-        <!-- CONTROLS: LOW / CASH OUT / HIGH -->
-        <div class="controls-bar">
-          <button id="btn-low" class="ctrl-btn ctrl-low" type="button">
-            <span class="ctrl-main">▼ LOW</span>
-            <span id="low-preview" class="ctrl-sub">+50 (x1.0)</span>
-          </button>
-
-          <button id="btn-cashout" class="ctrl-btn ctrl-cashout" type="button">
-            <span class="ctrl-main">CASH OUT</span>
-            <span id="cashout-sub" class="ctrl-sub">금고로 저장</span>
-          </button>
-
-          <button id="btn-high" class="ctrl-btn ctrl-high" type="button">
-            <span class="ctrl-main">▲ HIGH</span>
-            <span id="high-preview" class="ctrl-sub">+50 (x1.0)</span>
-          </button>
-        </div>
-
-        <div class="keyboard-hint">단축키: ← LOW · Space CASH OUT · → HIGH</div>
-      </div>
-
-      <!-- READY ~1s Intro Overlay -->
-      <div id="ready-overlay" class="full-overlay hidden">
-        <div class="ready-card">
-          <div id="ready-mode-label" class="ready-mode-label">본게임</div>
-          <div id="ready-text" class="ready-text">READY</div>
-        </div>
-      </div>
-
-      <!-- STORE Interior Overlay (Zoomed-in Cottage) -->
-      <div id="store-overlay" class="store-overlay hidden" role="dialog" aria-modal="true" aria-label="아이템 상점">
-        <div class="store-interior">
-          <div class="store-top-bar">
-            <div class="store-title-wrap">
-              <span class="store-sign">STORE</span>
-              <span class="store-slow-pill">⏱️ 타이머 0.5x 감속 중</span>
+            <div class="store-slots-info">
+              <span>보유 슬롯: <strong id="store-slot-count">0/3</strong></span>
+              <span id="store-feedback" class="store-feedback"></span>
             </div>
-            <div class="store-stats">
-              <span id="store-timer-readout" class="store-timer-readout">00:30</span>
-              <span class="store-tickets-readout">🎟️ <strong id="store-ticket-count">0</strong></span>
+
+            <div id="store-grid" class="store-grid"></div>
+
+            <button id="btn-store-exit" class="btn-primary btn-gold-3d store-exit-btn" type="button">
+              테이블로 돌아가기
+            </button>
+          </div>
+        </div>
+
+        <!-- ITEM & JOKER CUTSCENE OVERLAY (Pauses Timer Completely) -->
+        <div id="cutscene-overlay" class="cutscene-overlay hidden" aria-live="assertive">
+          <div id="cutscene-stage" class="cutscene-stage"></div>
+        </div>
+      </section>
+
+      <!-- 6.5 RESULT SCREEN (Main & Practice — LoL Tier Prominent) -->
+      <section id="screen-result" class="screen screen-card-wrap" aria-label="결과 화면">
+        <div id="result-plaque" class="table-plaque result-plaque">
+          <div class="ornate-corner tl"></div>
+          <div class="ornate-corner tr"></div>
+          <div class="ornate-corner bl"></div>
+          <div class="ornate-corner br"></div>
+
+          <div id="result-mode-badge" class="badge-gold">본게임 최종 결과</div>
+          <div id="result-display-name" class="result-name">10506_김은주</div>
+
+          <div id="result-grade-crest" class="result-grade-crest">
+            <span class="crest-caption">최종 등급</span>
+            <div id="result-tier-name" class="result-tier-name">마스터</div>
+            <div id="result-grade" class="result-grade-sub">8등급 · 마스터</div>
+          </div>
+
+          <div class="result-score-row">
+            <div class="result-stat-box">
+              <span class="stat-label">최종 점수 (금고)</span>
+              <strong id="result-score" class="stat-value">1,340점</strong>
+            </div>
+            <div class="result-stat-box small">
+              <span class="stat-label">최대 연승</span>
+              <strong id="result-max-streak" class="stat-value">5연승</strong>
             </div>
           </div>
 
-          <div class="store-slots-info">
-            보유 슬롯: <strong id="store-slot-count">0/3</strong>
-            <span id="store-feedback" class="store-feedback"></span>
+          <div id="result-main-footer" class="result-main-footer">
+            <p class="result-staff-notice">담당자에게 이 화면을 보여 주세요</p>
+            <div class="anti-screenshot-bar" aria-label="실시간 위조 방지 배지">
+              <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+              <span id="live-clock" class="live-clock">00:00:00.0</span>
+              <div class="moving-track"><div class="moving-beacon"></div></div>
+              <span class="rotating-seal" aria-hidden="true">♠</span>
+            </div>
           </div>
 
-          <div id="store-grid" class="store-grid"></div>
-
-          <button id="btn-store-exit" class="btn-primary btn-gold-3d store-exit-btn" type="button">
-            테이블로 돌아가기
-          </button>
-        </div>
-      </div>
-
-      <!-- ITEM & JOKER CUTSCENE OVERLAY (Pauses Timer) -->
-      <div id="cutscene-overlay" class="cutscene-overlay hidden" aria-live="assertive">
-        <div id="cutscene-stage" class="cutscene-stage"></div>
-      </div>
-    </section>
-
-    <!-- 6.5 RESULT SCREEN (Main & Practice) -->
-    <section id="screen-result" class="screen screen-card-wrap" aria-label="결과 화면">
-      <div id="result-plaque" class="table-plaque result-plaque">
-        <div class="ornate-corner tl"></div>
-        <div class="ornate-corner tr"></div>
-        <div class="ornate-corner bl"></div>
-        <div class="ornate-corner br"></div>
-
-        <div id="result-mode-badge" class="badge-gold">본게임 결과</div>
-        <div id="result-display-name" class="result-name">10506_홍길동</div>
-
-        <div class="result-grade-crest">
-          <span class="crest-caption">최종 등급</span>
-          <div id="result-grade" class="result-grade-num">5등급</div>
-        </div>
-
-        <div class="result-score-row">
-          <div class="result-stat-box">
-            <span class="stat-label">최종 점수</span>
-            <strong id="result-score" class="stat-value">650점</strong>
-          </div>
-          <div class="result-stat-box small">
-            <span class="stat-label">최대 연승</span>
-            <strong id="result-max-streak" class="stat-value">4연승</strong>
+          <div id="result-practice-footer" class="result-practice-footer hidden">
+            <p class="practice-result-note">연습 결과는 지급 목록에 기록되지 않아요.</p>
+            <button id="btn-practice-return" class="btn-primary btn-gold-3d" type="button">
+              대기 화면으로 돌아가기
+            </button>
           </div>
         </div>
-
-        <div id="result-main-footer" class="result-main-footer">
-          <p class="result-staff-notice">담당자에게 이 화면을 보여 주세요</p>
-          <div class="anti-screenshot-bar">
-            <span class="live-dot"></span>
-            <span id="live-clock" class="live-clock">00:00:00.0</span>
-            <div class="moving-track"><div class="moving-beacon"></div></div>
-          </div>
-        </div>
-
-        <div id="result-practice-footer" class="result-practice-footer hidden">
-          <p class="practice-result-note">연습 결과는 지급 목록에 기록되지 않아요.</p>
-          <button id="btn-practice-return" class="btn-primary btn-gold-3d" type="button">
-            대기 화면으로 돌아가기
-          </button>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <!-- CONFIRMATION / RULES MODALS -->
     <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">

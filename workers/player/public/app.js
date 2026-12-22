@@ -10,12 +10,26 @@ import {
 
 const STORAGE_KEY = 'ghl_v14_player_state';
 
+const GRADE_TIERS = {
+  1: '아이언',
+  2: '브론즈',
+  3: '실버',
+  4: '골드',
+  5: '플래티넘',
+  6: '에메랄드',
+  7: '다이아몬드',
+  8: '마스터',
+  9: '그랜드마스터',
+  10: '챌린저',
+};
+
 const appState = {
   config: null,
   entry: null,
   session: null,
   seq: 0,
   selectedGrade: 1,
+  lastEntryCode: '',
   busy: false,
   inStore: false,
   cutsceneActive: false,
@@ -27,6 +41,7 @@ const appState = {
   rafId: null,
   syncTimerId: null,
   clockIntervalId: null,
+  pendingRequests: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +54,10 @@ function rankLabel(rank) {
   return String(rank);
 }
 
+function tierNameOf(gradeLevel) {
+  return GRADE_TIERS[Number(gradeLevel)] || GRADE_TIERS[1];
+}
+
 function multiplierText(streak) {
   let m = 1;
   if (streak === 1) m = 1.5;
@@ -47,7 +66,7 @@ function multiplierText(streak) {
   else if (streak === 4) m = 5;
   else if (streak === 5) m = 10;
   else if (streak > 5) m = 10 + 5 * (streak - 5);
-  return `x${m.toFixed(1)}`;
+  return `×${m.toFixed(1)}`;
 }
 
 function formatTimerMs(ms) {
@@ -59,6 +78,14 @@ function formatTimerMs(ms) {
 
 function formatNum(n) {
   return Number(n || 0).toLocaleString('ko-KR');
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function saveLocalRef() {
@@ -91,12 +118,29 @@ function clearLocalRef() {
 }
 
 async function api(path, options = {}) {
-  const res = await fetch(path, {
-    headers: { 'content-type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  const data = await res.json().catch(() => ({ ok: false, message: '서버 응답 오류' }));
-  return { status: res.status, data };
+  appState.pendingRequests += 1;
+  const slowTimer = setTimeout(() => {
+    if (appState.pendingRequests > 0) {
+      $('net-connecting-pill')?.classList.remove('hidden');
+    }
+  }, 1500);
+
+  try {
+    const res = await fetch(path, {
+      headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+    const data = await res.json().catch(() => ({ ok: false, message: '서버 응답 오류' }));
+    return { status: res.status, data };
+  } catch {
+    return { status: 0, data: { ok: false, code: 'NETWORK_ERROR', message: '네트워크 연결을 확인해 주세요.' } };
+  } finally {
+    clearTimeout(slowTimer);
+    appState.pendingRequests = Math.max(0, appState.pendingRequests - 1);
+    if (appState.pendingRequests === 0) {
+      $('net-connecting-pill')?.classList.add('hidden');
+    }
+  }
 }
 
 function nextSeq() {
@@ -140,7 +184,7 @@ function showFloatDelta(containerId, text, negative = false) {
   el.className = `float-delta${negative ? ' negative' : ''}`;
   el.textContent = text;
   layer.appendChild(el);
-  setTimeout(() => el.remove(), 1150);
+  setTimeout(() => el.remove(), 1100);
 }
 
 function triggerVaultAnimation(deltaText, negative = false) {
@@ -158,17 +202,26 @@ function triggerVaultAnimation(deltaText, negative = false) {
   if (deltaText) showFloatDelta('safe-float-layer', deltaText, negative);
 }
 
+function triggerPotAnimation(type) {
+  const chipsEl = $('pot-chips-visual');
+  if (!chipsEl) return;
+  chipsEl.classList.remove('pot-bounce', 'pot-scatter');
+  void chipsEl.offsetWidth;
+  if (type === 'WIN') chipsEl.classList.add('pot-bounce');
+  else if (type === 'LOSE') chipsEl.classList.add('pot-scatter');
+}
+
 /* =====================================================================
-   ENTRY FORM
+   ENTRY FORM (Grade 1~3, Class 1~10, Number 1~35, Name, Entry Code)
    ===================================================================== */
 function setupEntryForm() {
   const ranges = appState.config?.ranges || {
     grade_min: 1,
     grade_max: 3,
     class_min: 1,
-    class_max: 20,
+    class_max: 10,
     number_min: 1,
-    number_max: 40,
+    number_max: 35,
   };
 
   const gradeWrap = $('grade-buttons');
@@ -245,15 +298,26 @@ async function submitEntryForm(e) {
   const classNo = Number($('select-class').value);
   const studentNo = Number($('select-number').value);
   const name = ($('input-name').value || '').trim();
+  const entryCode = ($('input-entry-code').value || '').trim();
 
   if (!name || !/^[가-힣A-Za-z]{1,10}$/.test(name)) {
     showEntryError('이름은 한글 또는 영문 1~10자로 입력해 주세요 (특수문자·공백·이모지 불가).');
     return;
   }
+  if (!entryCode) {
+    showEntryError('담당자에게 안내받은 입장 코드를 입력해 주세요.');
+    return;
+  }
+
+  const studentId = `${grade}${String(classNo).padStart(2, '0')}${String(studentNo).padStart(2, '0')}`;
+  const displayName = `${studentId}_${name}`;
 
   openModal({
     title: '학번 · 이름 확인',
-    bodyHtml: `<strong>${grade}학년 ${classNo}반 ${studentNo}번 ${name}</strong> 맞나요?`,
+    bodyHtml: `
+      <div><strong>${grade}학년 ${classNo}반 ${studentNo}번 ${escapeHtml(name)}</strong> 맞나요?</div>
+      <div class="confirm-id-pill">표시명: ${escapeHtml(displayName)}</div>
+    `,
     actions: [
       { label: '수정', primary: false },
       {
@@ -262,12 +326,13 @@ async function submitEntryForm(e) {
         onClick: async () => {
           const { data } = await api('/api/entry', {
             method: 'POST',
-            body: JSON.stringify({ grade, classNo, studentNo, name }),
+            body: JSON.stringify({ grade, classNo, studentNo, name, entryCode }),
           });
           if (!data.ok) {
             showEntryError(data.message || '입장에 실패했어요.');
             return;
           }
+          appState.lastEntryCode = entryCode;
           if (data.state === 'GAME' && data.session) {
             appState.session = data.session;
             saveLocalRef();
@@ -329,11 +394,11 @@ async function handleStartPractice() {
       title: 'GROUND 하이로우 규칙',
       bodyHtml: `
         <ul class="rules-list">
-          <li>현재 카드보다 다음 카드가 높으면 <strong>▲ HIGH</strong>, 낮으면 <strong>▼ LOW</strong>!</li>
-          <li>같은 숫자면 <strong>PUSH</strong> (연승 유지). 연승이 쌓이면 배율이 급상승해요 (5연승 JACKPOT!).</li>
-          <li><strong>CASH OUT</strong>으로 팟 점수를 왼쪽 금고에 안전하게 저장하세요.</li>
-          <li>30초가 끝나면 금고에 저장된 점수만 최종 점수로 인정돼요.</li>
-          <li><strong>연습 모드에서는 아이템·상점·조커가 비활성화</strong>돼요.</li>
+          <li>현재 카드보다 다음 카드가 높으면 <strong>▲ HIGH</strong>, 낮으면 <strong>▼ LOW</strong>! (2 최저 ~ A 최고)</li>
+          <li>같은 숫자면 <strong>PUSH</strong> (판돈·연승 유지). 5연승 달성 시 <strong>JACKPOT!</strong></li>
+          <li><strong>CASH OUT</strong>을 누르면 판돈 수익이 왼쪽 금고(VAULT)에 안전하게 저장돼요.</li>
+          <li>30초가 끝나면 판돈은 사라지고 <strong>금고에 저장된 점수만 최종 점수</strong>가 돼요.</li>
+          <li><strong>연습 모드에서는 아이템·STORE·조커 함정카드가 비활성화</strong>돼요.</li>
         </ul>
       `,
       actions: [
@@ -410,6 +475,7 @@ async function enterGameScreen(session, playReadyIntro = false) {
   appState.lastWarnSec = null;
   syncLocalClockFromSession(session);
 
+  $('store-overlay').classList.toggle('hidden', !appState.inStore);
   showScreen('screen-game');
   renderTabletop();
 
@@ -465,9 +531,13 @@ function startGameLoops() {
     const isPaused = appState.cutsceneActive || s.timer?.cutscenePaused || s.status !== 'ACTIVE';
     if (!isPaused) {
       if (appState.localRustyMs > 0) {
+        const prevCeil = Math.ceil(appState.localRustyMs / 1000);
         appState.localRustyMs = Math.max(0, appState.localRustyMs - dt);
+        const nextCeil = Math.ceil(appState.localRustyMs / 1000);
+        if (nextCeil !== prevCeil) renderEffectsRow();
       }
       let dtClock = dt;
+      // When frozen (Ice / Dynamite dud), timer stays completely frozen even inside STORE!
       if (appState.localFreezeMs > 0) {
         const used = Math.min(appState.localFreezeMs, dtClock);
         appState.localFreezeMs -= used;
@@ -481,9 +551,16 @@ function startGameLoops() {
 
     renderTimerUI();
 
-    if (appState.localTimerRemainingMs <= 0 && !appState.busy && !appState.cutsceneActive) {
-      requestSessionFinish();
-      return;
+    if (appState.localTimerRemainingMs <= 0 && !appState.cutsceneActive) {
+      // Auto-close STORE immediately on reaching 0s inside STORE!
+      if (appState.inStore) {
+        appState.inStore = false;
+        $('store-overlay').classList.add('hidden');
+      }
+      if (!appState.busy) {
+        requestSessionFinish();
+        return;
+      }
     }
 
     appState.rafId = requestAnimationFrame(tick);
@@ -522,6 +599,13 @@ async function requestSessionFinish() {
     } else {
       startGameLoops();
     }
+  } else {
+    // Retry shortly if transient network hiccup occurred
+    setTimeout(() => {
+      if (appState.session && appState.session.status !== 'FINISHED') {
+        startGameLoops();
+      }
+    }, 500);
   }
 }
 
@@ -550,6 +634,18 @@ function renderTimerUI() {
     badge.classList.add('hidden');
   }
 
+  // Dynamic STORE header rate pill: reflects complete freeze if frozen while in STORE!
+  const storePill = $('store-rate-pill');
+  if (storePill) {
+    if (frozen) {
+      storePill.textContent = `❄️ 정지 유지 (${Math.ceil(appState.localFreezeMs / 1000)}초)`;
+      storePill.classList.add('frozen');
+    } else {
+      storePill.textContent = '⏱️ 0.5x 감속 중';
+      storePill.classList.remove('frozen');
+    }
+  }
+
   if (warning && !appState.cutsceneActive) {
     const sec = Math.ceil(rem / 1000);
     if (sec !== appState.lastWarnSec && sec >= 1 && sec <= 5) {
@@ -559,13 +655,37 @@ function renderTimerUI() {
   }
 }
 
+function renderEffectsRow() {
+  const s = appState.session;
+  const fxRow = $('hud-effects-row');
+  if (!s || !fxRow) return;
+  const fx = s.effects || {};
+  const pills = [];
+  if (fx.blackDicePending > 0) {
+    pills.push(`<span class="effect-pill buff">🎲 주사위 ${fx.blackDicePending} 대기</span>`);
+  }
+  if (fx.diceLockWinsNeeded > 0) {
+    pills.push(`<span class="effect-pill danger">🔒 CASH OUT 잠금 (${fx.diceLockWinsNeeded}회 적중 필요)</span>`);
+  }
+  if (fx.goldChipActive) {
+    pills.push(`<span class="effect-pill buff">💰 금도금 칩 2×</span>`);
+  }
+  if (fx.rustyCoin && appState.localRustyMs > 0) {
+    const isHeads = fx.rustyCoin.face === 'HEADS';
+    pills.push(
+      `<span class="effect-pill ${isHeads ? 'buff' : 'danger'}">${isHeads ? '✨ 적중 90%' : '☠️ 실패 90%'} (${Math.ceil(appState.localRustyMs / 1000)}s)</span>`
+    );
+  }
+  fxRow.innerHTML = pills.join('');
+}
+
 function renderTabletop(animateCard = false) {
   const s = appState.session;
   if (!s) return;
 
   const isPractice = s.mode === 'PRACTICE';
 
-  // Practice banners
+  // Practice banners (top bar + table badge)
   $('practice-top-bar').classList.toggle('hidden', !isPractice);
   $('practice-table-badge').classList.toggle('hidden', !isPractice);
   if (isPractice) {
@@ -579,48 +699,33 @@ function renderTabletop(animateCard = false) {
   const modePill = $('hud-mode-pill');
   modePill.textContent = isPractice ? `연습 ${s.practiceIndex}/${s.maxPractice}` : '본게임';
   modePill.classList.toggle('practice', isPractice);
+  renderEffectsRow();
 
-  // Active Effects Pills
-  const fxRow = $('hud-effects-row');
-  fxRow.innerHTML = '';
-  const fx = s.effects || {};
-  if (fx.blackDicePending > 0) {
-    fxRow.innerHTML += `<span class="effect-pill buff">🎲 검은 주사위 ${fx.blackDicePending} 대기</span>`;
-  }
-  if (fx.diceLockWinsNeeded > 0) {
-    fxRow.innerHTML += `<span class="effect-pill danger">🔒 CASH OUT 잠금 (${fx.diceLockWinsNeeded}연승 필요)</span>`;
-  }
-  if (fx.goldChipActive) {
-    fxRow.innerHTML += `<span class="effect-pill buff">🪙 금도금 칩 2x</span>`;
-  }
-  if (fx.rustyCoin && appState.localRustyMs > 0) {
-    const isHeads = fx.rustyCoin.face === 'HEADS';
-    fxRow.innerHTML += `<span class="effect-pill ${isHeads ? 'buff' : 'danger'}">${isHeads ? '✨ 승률 90%' : '☠️ 패율 90%'} (${Math.ceil(appState.localRustyMs / 1000)}s)</span>`;
-  }
-
-  // Phone hints
+  // Phone hints (only sequence offset & band — never actual rank/suit)
   const hintStrip = $('phone-hint-strip');
-  const hints = fx.phoneHints || [];
+  const hints = s.effects?.phoneHints || [];
   if (hints.length > 0 && !isPractice) {
     hintStrip.innerHTML = hints
-      .map((h) => `📞 ${h.drawsAhead}장 뒤 카드: <strong>${h.label}</strong>`)
-      .join(' &nbsp;|&nbsp; ');
+      .map((h) => `📞 ${h.drawsAhead}번째 일반 카드: <strong>${escapeHtml(h.label)}</strong>`)
+      .join(' · ');
     hintStrip.classList.remove('hidden');
   } else {
     hintStrip.classList.add('hidden');
   }
 
   // Vault & Pot
+  const fx = s.effects || {};
   $('vault-value').textContent = formatNum(s.vault);
   $('pot-value').textContent = formatNum(s.pot);
   $('pot-chips-visual').innerHTML = renderPotChipsSvg(s.pot, Boolean(fx.goldChipActive));
   $('pot-zone').classList.toggle('gold-chip-armed', Boolean(fx.goldChipActive));
 
-  // Streak & Joker probability
+  // Streak & Joker probability (Joker only arms when vault >= 200 in MAIN!)
   $('streak-pill').textContent = `연승 ${s.streak} · ${multiplierText(s.streak)}${s.streak >= 5 ? ' JACKPOT' : ''}`;
   const jokerPill = $('joker-warn-pill');
-  if (!isPractice && s.vault > 0) {
-    jokerPill.textContent = `🃏 조커 ${fx.jokerProbPercent || 0}%`;
+  if (!isPractice) {
+    jokerPill.textContent =
+      s.vault >= 200 ? `🃏 조커 ${fx.jokerProbPercent || 0}%` : '🃏 조커 0% (200점~)';
     jokerPill.classList.remove('hidden');
   } else {
     jokerPill.classList.add('hidden');
@@ -651,8 +756,8 @@ function renderTabletop(animateCard = false) {
   const highBtn = $('btn-high');
   const cashBtn = $('btn-cashout');
 
-  const lowPrev = s.previews?.LOW || { allowed: false };
-  const highPrev = s.previews?.HIGH || { allowed: false };
+  const lowPrev = s.previews?.LOW || { allowed: false, difficulty: 0, gain: 0 };
+  const highPrev = s.previews?.HIGH || { allowed: false, difficulty: 0, gain: 0 };
   const controlsLocked = appState.busy || appState.inStore || appState.cutsceneActive || s.status !== 'ACTIVE';
 
   lowBtn.disabled = controlsLocked || !lowPrev.allowed;
@@ -662,15 +767,19 @@ function renderTabletop(animateCard = false) {
   lowBtn.classList.toggle('dice-highlight', fx.blackDicePending > 0 && lowPrev.allowed);
   highBtn.classList.toggle('dice-highlight', fx.blackDicePending > 0 && highPrev.allowed);
 
-  $('low-preview').textContent = lowPrev.allowed ? `+${formatNum(lowPrev.gain)} (x${lowPrev.difficulty})` : '선택 불가';
-  $('high-preview').textContent = highPrev.allowed ? `+${formatNum(highPrev.gain)} (x${highPrev.difficulty})` : '선택 불가';
+  $('low-preview').textContent = lowPrev.allowed
+    ? `+${formatNum(lowPrev.gain)} (×${Number(lowPrev.difficulty).toFixed(1)})`
+    : '선택 불가';
+  $('high-preview').textContent = highPrev.allowed
+    ? `+${formatNum(highPrev.gain)} (×${Number(highPrev.difficulty).toFixed(1)})`
+    : '선택 불가';
 
   if (fx.diceLockWinsNeeded > 0) {
-    $('cashout-sub').textContent = `🔒 ${fx.diceLockWinsNeeded}연승 필요`;
+    $('cashout-sub').textContent = `🔒 ${fx.diceLockWinsNeeded}회 적중 필요`;
   } else if (s.pot > s.basePot) {
     $('cashout-sub').textContent = `+${formatNum(s.pot - s.basePot)} 저장`;
   } else {
-    $('cashout-sub').textContent = '금고로 저장';
+    $('cashout-sub').textContent = '금고 저장';
   }
 
   // STORE prop & tickets
@@ -680,36 +789,33 @@ function renderTabletop(animateCard = false) {
   $('store-disabled-tag').classList.toggle('hidden', !isPractice);
   storeBtn.disabled = isPractice || controlsLocked;
 
-  // 3-slot Item Bar
-  const itemBar = $('prop-item-bar');
-  itemBar.classList.toggle('hidden', isPractice);
-  if (!isPractice) {
-    $('item-used-indicator').classList.toggle('hidden', !s.itemUsedThisDraw);
-    const slotsEl = $('item-slots');
-    slotsEl.innerHTML = '';
-    const inv = s.inventory || [];
-    const catalogMap = Object.fromEntries((s.storeItems || []).map((it) => [it.id, it]));
+  // 3-slot Item Bar (kept in layout even in practice mode with clean disabled cover)
+  $('item-bar-disabled-tag').classList.toggle('hidden', !isPractice);
+  $('item-used-indicator').classList.toggle('hidden', isPractice || !s.itemUsedThisDraw);
+  const slotsEl = $('item-slots');
+  slotsEl.innerHTML = '';
+  const inv = isPractice ? [] : s.inventory || [];
+  const catalogMap = Object.fromEntries((s.storeItems || []).map((it) => [it.id, it]));
 
-    for (let i = 0; i < (s.maxInventorySlots || 3); i++) {
-      const itemId = inv[i];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      if (itemId) {
-        const meta = catalogMap[itemId] || { name: itemId };
-        btn.className = 'item-slot filled';
-        btn.disabled = controlsLocked || s.itemUsedThisDraw;
-        btn.innerHTML = `
-          <span class="slot-icon">${getItemSvg(itemId)}</span>
-          <span class="slot-name">${meta.name}</span>
-        `;
-        btn.addEventListener('click', () => handleUseItem(i, itemId));
-      } else {
-        btn.className = 'item-slot empty';
-        btn.disabled = true;
-        btn.innerHTML = `<span class="slot-empty-txt">비어 있음</span>`;
-      }
-      slotsEl.appendChild(btn);
+  for (let i = 0; i < (s.maxInventorySlots || 3); i++) {
+    const itemId = inv[i];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    if (itemId && !isPractice) {
+      const meta = catalogMap[itemId] || { name: itemId };
+      btn.className = 'item-slot filled';
+      btn.disabled = controlsLocked || s.itemUsedThisDraw;
+      btn.innerHTML = `
+        <span class="slot-icon">${getItemSvg(itemId)}</span>
+        <span class="slot-name">${escapeHtml(meta.name)}</span>
+      `;
+      btn.addEventListener('click', () => handleUseItem(i));
+    } else {
+      btn.className = 'item-slot empty';
+      btn.disabled = true;
+      btn.innerHTML = `<span class="slot-empty-txt">비어 있음</span>`;
     }
+    slotsEl.appendChild(btn);
   }
 
   renderTimerUI();
@@ -726,7 +832,7 @@ function flashOutcomeBanner(type, text) {
   banner.className = `outcome-banner ${type}`;
   banner.textContent = text;
   banner.classList.remove('hidden');
-  setTimeout(() => banner.classList.add('hidden'), 850);
+  setTimeout(() => banner.classList.add('hidden'), 900);
 }
 
 async function handlePredict(choice) {
@@ -772,11 +878,21 @@ async function handlePredict(choice) {
       data.isJackpot ? 'JACKPOT' : 'WIN',
       data.isJackpot ? `JACKPOT! +${formatNum(data.gain)}` : `WIN +${formatNum(data.gain)}`
     );
+    renderTabletop(true);
+    triggerPotAnimation('WIN');
   } else if (data.outcome === 'PUSH') {
-    sound.playPush();
-    flashOutcomeBanner('PUSH', 'PUSH (유지)');
-    if (data.blackDicePenaltyLostVault > 0) {
-      triggerVaultAnimation(`-${formatNum(data.blackDicePenaltyLostVault)}`, true);
+    if (data.blackDicePenaltyLostVault > 0 || (potWasResetOnPush(data))) {
+      sound.playLose();
+      flashOutcomeBanner('LOSE', 'PUSH · 주사위 실패');
+      if (data.blackDicePenaltyLostVault > 0) {
+        triggerVaultAnimation(`-${formatNum(data.blackDicePenaltyLostVault)}`, true);
+      }
+      renderTabletop(true);
+      triggerPotAnimation('LOSE');
+    } else {
+      sound.playPush();
+      flashOutcomeBanner('PUSH', data.goldChipCarriedOver ? 'PUSH (칩 이월)' : 'PUSH (유지)');
+      renderTabletop(true);
     }
   } else {
     sound.playLose();
@@ -786,9 +902,13 @@ async function handlePredict(choice) {
     if (totalVaultLost > 0) {
       triggerVaultAnimation(`-${formatNum(totalVaultLost)}`, true);
     }
+    renderTabletop(true);
+    triggerPotAnimation('LOSE');
   }
+}
 
-  renderTabletop(true);
+function potWasResetOnPush(data) {
+  return data.session?.lastEvent?.blackDicePenaltyLostVault > 0;
 }
 
 async function handleCashOut() {
@@ -832,7 +952,6 @@ async function handleOpenStore() {
   sound.playStoreOpen();
   appState.busy = true;
 
-  // Big shake -> zoom-in animation on cottage
   const storeProp = $('prop-store');
   storeProp.classList.add('store-shaking');
 
@@ -841,7 +960,7 @@ async function handleOpenStore() {
     body: JSON.stringify({ seq: nextSeq() }),
   });
 
-  await new Promise((r) => setTimeout(r, 560));
+  await new Promise((r) => setTimeout(r, 520));
   const { data } = await reqPromise;
   storeProp.classList.remove('store-shaking');
   appState.busy = false;
@@ -869,15 +988,20 @@ function renderStoreOverlay() {
   const s = appState.session;
   if (!s) return;
   $('store-ticket-count').textContent = String(s.tickets || 0);
-  $('store-slot-count').textContent = `${(s.inventory || []).length}/${s.maxInventorySlots || 3}`;
+  const invLen = (s.inventory || []).length;
+  const maxSlots = s.maxInventorySlots || 3;
+  $('store-slot-count').textContent = `${invLen}/${maxSlots}`;
 
   const grid = $('store-grid');
   grid.innerHTML = '';
 
-  const slotsFull = (s.inventory || []).length >= (s.maxInventorySlots || 3);
+  const slotsFull = invLen >= maxSlots;
+  if (slotsFull && !$('store-feedback').textContent) {
+    $('store-feedback').textContent = '슬롯 만석 (1칸 비워야 구매 가능)';
+  }
 
   for (const item of s.storeItems || []) {
-    // Disappear once maxed out per v1.4 spec!
+    // Disappear once maxPerGame exhausted
     if (item.soldOut) continue;
 
     const card = document.createElement('div');
@@ -888,12 +1012,12 @@ function renderStoreOverlay() {
       <div class="store-card-top">
         <div class="store-item-svg">${getItemSvg(item.id)}</div>
         <div>
-          <div class="store-item-name">${item.name}</div>
-          <div class="store-item-stock">남은 수량: ${item.remainingStock}/${item.maxPerGame}</div>
+          <div class="store-item-name">${escapeHtml(item.name)}</div>
+          <div class="store-item-stock">남은 수량 ${item.remainingStock}/${item.maxPerGame}</div>
         </div>
       </div>
-      <div class="store-item-desc">${item.summary}</div>
-      <div class="store-item-pen">${item.penalty}</div>
+      <div class="store-item-desc">${escapeHtml(item.summary)}</div>
+      <div class="store-item-pen">${escapeHtml(item.penalty)}</div>
       <button type="button" class="btn-buy-item" ${canBuy ? '' : 'disabled'}>
         🎟️ ${item.price} 구매
       </button>
@@ -904,7 +1028,7 @@ function renderStoreOverlay() {
   }
 
   if (grid.children.length === 0) {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted)">모든 아이템을 구매했어요!</div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:22px;color:var(--text-muted)">구매 가능한 모든 아이템을 소진했어요!</div>`;
   }
 }
 
@@ -966,7 +1090,7 @@ async function handleExitStore() {
 /* =====================================================================
    ITEM CUTSCENES & JOKER CUTSCENE (Timer completely paused during cutscene!)
    ===================================================================== */
-async function handleUseItem(slotIndex, itemId) {
+async function handleUseItem(slotIndex) {
   const s = appState.session;
   if (!s || appState.busy || appState.inStore || appState.cutsceneActive) return;
   sound.unlock();
@@ -1005,20 +1129,13 @@ async function playItemCutscene(effect) {
   let animClass = 'anim-drop';
   let extraBody = '';
 
-  if (effect.itemId === 'ice') {
-    animClass = 'anim-drop';
-  } else if (effect.itemId === 'battery') {
-    animClass = 'anim-drop';
-  } else if (effect.itemId === 'dynamite') {
-    animClass = 'anim-drop';
-    if (effect.exploded) stage.classList.add('explode-stage');
+  if (effect.itemId === 'dynamite' && effect.exploded) {
+    stage.classList.add('explode-stage');
   } else if (effect.itemId === 'black_dice') {
     animClass = 'anim-spin';
   } else if (effect.itemId === 'old_phone') {
     animClass = 'anim-rise';
-    extraBody = `<div class="phone-lcd-box">📞 ${effect.offset}장 뒤 카드<br/>${effect.bandLabel}</div>`;
-  } else if (effect.itemId === 'gold_chip') {
-    animClass = 'anim-drop';
+    extraBody = `<div class="phone-lcd-box">📞 ${effect.offset}번째 일반 카드<br/>${escapeHtml(effect.bandLabel)}</div>`;
   } else if (effect.itemId === 'rusty_coin') {
     animClass = 'anim-flip';
     if (effect.face === 'TAILS') stage.classList.add('rust-tails-stage');
@@ -1029,16 +1146,16 @@ async function playItemCutscene(effect) {
 
   stage.innerHTML = `
     <div class="cutscene-visual ${animClass}">${getItemSvg(effect.itemId, effect)}</div>
-    <h3 class="cutscene-title">${effect.itemName}</h3>
+    <h3 class="cutscene-title">${escapeHtml(effect.itemName)}</h3>
     ${extraBody}
-    <p class="cutscene-desc">${effect.message}</p>
-    <div class="cutscene-pause-note">⏱️ 연출 중 타이머 일시 정지</div>
+    <p class="cutscene-desc">${escapeHtml(effect.message)}</p>
+    <div class="cutscene-pause-note">⏱️ 연출 중 타이머 완전 정지</div>
   `;
 
   overlay.classList.remove('hidden');
   renderTabletop();
 
-  const duration = Math.min(2400, Math.max(1200, effect.cutsceneMs || 1800));
+  const duration = Math.min(2300, Math.max(1200, effect.cutsceneMs || 1800));
   await new Promise((r) => setTimeout(r, duration));
 
   overlay.classList.add('hidden');
@@ -1048,7 +1165,7 @@ async function playItemCutscene(effect) {
     triggerVaultAnimation(`+${formatNum(effect.reward)}`, false);
   }
 
-  // Notify server cutscene finished so clock resumes smoothly
+  // Notify server cutscene finished so clock resumes (or finishes immediately if Dynamite hit 0s!)
   const s = appState.session;
   if (s && s.status === 'ACTIVE') {
     const { data } = await api(`/api/sessions/${encodeURIComponent(s.id)}/cutscene/end`, {
@@ -1058,7 +1175,7 @@ async function playItemCutscene(effect) {
     if (data.ok && data.session) {
       appState.session = data.session;
       syncLocalClockFromSession(data.session);
-      if (data.session.status === 'FINISHED') {
+      if (data.timedOut || data.session.status === 'FINISHED') {
         handleSessionFinished(data.session);
         return;
       }
@@ -1076,15 +1193,15 @@ async function playJokerCutscene(joker) {
   stage.className = 'cutscene-stage joker-stage';
   stage.innerHTML = `
     <div class="cutscene-visual anim-spin">${getItemSvg('joker')}</div>
-    <h3 class="cutscene-title">🃏 JOKER 함정카드!</h3>
-    <p class="cutscene-desc">금고 점수의 90%가 증발했어요!<br/>(-${formatNum(joker.lostVault)}점)</p>
-    <div class="cutscene-pause-note">⏱️ 연출 중 타이머 일시 정지</div>
+    <h3 class="cutscene-title">🃏 조커 함정카드!</h3>
+    <p class="cutscene-desc">삐에로 등장! 금고 점수의 90%가 소멸했어요!<br/>(-${formatNum(joker.lostVault)}점 · 판돈/연승 유지)</p>
+    <div class="cutscene-pause-note">⏱️ 연출 중 타이머 완전 정지</div>
   `;
 
   overlay.classList.remove('hidden');
   triggerVaultAnimation(`-${formatNum(joker.lostVault)}`, true);
 
-  await new Promise((r) => setTimeout(r, Math.min(2500, joker.cutsceneMs || 2200)));
+  await new Promise((r) => setTimeout(r, Math.min(2400, joker.cutsceneMs || 2200)));
 
   overlay.classList.add('hidden');
   appState.cutsceneActive = false;
@@ -1098,13 +1215,17 @@ async function playJokerCutscene(joker) {
     if (data.ok && data.session) {
       appState.session = data.session;
       syncLocalClockFromSession(data.session);
+      if (data.timedOut || data.session.status === 'FINISHED') {
+        handleSessionFinished(data.session);
+        return;
+      }
     }
   }
   renderTabletop();
 }
 
 /* =====================================================================
-   6.5 RESULT SCREEN (MAIN & PRACTICE)
+   6.5 RESULT SCREEN (MAIN & PRACTICE — LoL 10-Tier Names)
    ===================================================================== */
 function stopLiveClock() {
   if (appState.clockIntervalId) {
@@ -1123,11 +1244,13 @@ function handleSessionFinished(session) {
   saveLocalRef();
 
   const isMain = session.mode === 'MAIN';
+  const tierName = session.gradeTier || tierNameOf(session.gradeLevel);
   $('result-mode-badge').textContent = isMain
     ? '본게임 최종 결과'
     : `연습 결과 (${session.practiceIndex}/${session.maxPractice})`;
   $('result-display-name').textContent = session.displayName;
-  $('result-grade').textContent = `${session.gradeLevel}등급`;
+  $('result-tier-name').textContent = tierName;
+  $('result-grade').textContent = `${session.gradeLevel}등급 · ${tierName}`;
   $('result-score').textContent = `${formatNum(session.finalScore)}점`;
   $('result-max-streak').textContent = `${session.maxStreak}연승`;
 
@@ -1211,22 +1334,6 @@ function bindEvents() {
   $('btn-cashout').addEventListener('click', handleCashOut);
   $('prop-store').addEventListener('click', handleOpenStore);
   $('btn-store-exit').addEventListener('click', handleExitStore);
-
-  // Keyboard shortcuts: <- LOW, -> HIGH, Space CASH OUT
-  window.addEventListener('keydown', (e) => {
-    const gameActive = $('screen-game').classList.contains('active');
-    if (!gameActive || appState.inStore || appState.cutsceneActive || appState.busy) return;
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      handlePredict('LOW');
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      handlePredict('HIGH');
-    } else if (e.code === 'Space') {
-      e.preventDefault();
-      handleCashOut();
-    }
-  });
 }
 
 async function boot() {

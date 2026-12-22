@@ -1,5 +1,10 @@
-import { ADMIN_AUTH_CONFIG, GRADE_BOUNDARIES } from '../../../shared/config.js';
-import { buildUtf8BomCsv } from '../../../shared/rules.js';
+import { ADMIN_AUTH_CONFIG, GAME_CONFIG, GRADE_BOUNDARIES } from '../../../shared/config.js';
+import {
+  buildUtf8BomCsv,
+  formatGradeLabel,
+  getGradeTierName,
+  normalizeEntryCode,
+} from '../../../shared/rules.js';
 import {
   ensureAllowanceRow,
   getRawSetting,
@@ -102,7 +107,7 @@ function estimateRemainingMs(sessionRow, nowMs) {
       if (nowMs <= clock.cutsceneMaxUntil) return Math.max(0, Math.round(clock.remainingMs));
       dt = Math.max(0, nowMs - clock.cutsceneMaxUntil);
     }
-    let freeze = clock.freezeMs || 0;
+    const freeze = clock.freezeMs || 0;
     if (freeze > 0) {
       const used = Math.min(freeze, dt);
       dt -= used;
@@ -112,6 +117,16 @@ function estimateRemainingMs(sessionRow, nowMs) {
   } catch {
     return 0;
   }
+}
+
+function enrichGradeFields(row) {
+  if (!row) return row;
+  const gradeLevel = Number(row.grade_level) || 1;
+  return {
+    ...row,
+    grade_tier: getGradeTierName(gradeLevel),
+    grade_label: formatGradeLabel(gradeLevel),
+  };
 }
 
 export function createAdminService(db, env, deps = {}) {
@@ -152,6 +167,7 @@ export function createAdminService(db, env, deps = {}) {
       '연습회차',
       '최종점수',
       '등급',
+      '티어',
       '최대연승',
       '드로우수',
       '티켓',
@@ -172,7 +188,8 @@ export function createAdminService(db, env, deps = {}) {
       r.display_name,
       r.practice_index ?? '',
       r.final_score,
-      `${r.grade_level}등급`,
+      formatGradeLabel(r.grade_level),
+      getGradeTierName(r.grade_level),
       r.max_streak,
       r.draw_count,
       r.tickets,
@@ -286,6 +303,8 @@ export function createAdminService(db, env, deps = {}) {
 
     async getDashboard() {
       const nowMs = now();
+      const settings = await loadSettings(db);
+
       const liveRows = await db
         .prepare(
           `SELECT * FROM sessions
@@ -309,6 +328,28 @@ export function createAdminService(db, env, deps = {}) {
         createdAt: s.created_at,
       }));
 
+      // Also include guests who passed entry code & student ID and are currently in the waiting room
+      const waitingRows = await db
+        .prepare(
+          `SELECT e.*, COALESCE(a.practice_plays_used, 0) AS practice_used
+           FROM entries e
+           LEFT JOIN allowances a ON a.student_id = e.student_id
+           WHERE e.status = 'WAITING' AND e.active_session_id IS NULL AND e.expires_at > ?
+           ORDER BY e.created_at DESC LIMIT 50`
+        )
+        .bind(nowMs)
+        .all();
+
+      const waitingEntries = (waitingRows.results || []).map((e) => ({
+        id: e.id,
+        studentId: e.student_id,
+        displayName: e.display_name,
+        practiceUsed: e.practice_used,
+        maxPractice: GAME_CONFIG.maxPracticePlays,
+        expiresAt: e.expires_at,
+        createdAt: e.created_at,
+      }));
+
       const pendingRes = await db
         .prepare(`SELECT * FROM payouts WHERE status = 'PENDING' ORDER BY created_at ASC`)
         .all();
@@ -330,10 +371,12 @@ export function createAdminService(db, env, deps = {}) {
         body: {
           ok: true,
           serverNow: nowMs,
+          entryCode: settings.entry_code,
           liveSessions,
-          pendingPayouts: pendingRes.results || [],
-          paidPayouts: paidRes.results || [],
-          cancelledPayouts: cancelledRes.results || [],
+          waitingEntries,
+          pendingPayouts: (pendingRes.results || []).map(enrichGradeFields),
+          paidPayouts: (paidRes.results || []).map(enrichGradeFields),
+          cancelledPayouts: (cancelledRes.results || []).map(enrichGradeFields),
           blockedAttempts: blockedRes.results || [],
         },
       };
@@ -346,22 +389,36 @@ export function createAdminService(db, env, deps = {}) {
         return { status: 404, body: { ok: false, message: '지급 항목을 찾을 수 없어요.' } };
       }
       if (payout.status !== 'PENDING') {
-        return { status: 400, body: { ok: false, message: '대기 상태인 항목만 지급할 수 있어요.' } };
+        return { status: 409, body: { ok: false, code: 'ALREADY_PAID', message: '이미 지급 처리되었거나 대기 상태가 아니에요.' } };
       }
-      await db
-        .prepare(`UPDATE payouts SET status = 'PAID', paid_at = ?, updated_at = ? WHERE id = ?`)
-        .bind(nowMs, nowMs, payoutId)
+
+      // Record coin count using the grade coin setting active at the exact moment of payout
+      const settings = await loadSettings(db);
+      const coinsAtPay = Number(settings.grade_coins?.[payout.grade_level] ?? payout.coins ?? 0);
+
+      const upd = await db
+        .prepare(`UPDATE payouts SET status = 'PAID', coins = ?, paid_at = ?, updated_at = ? WHERE id = ? AND status = 'PENDING'`)
+        .bind(coinsAtPay, nowMs, nowMs, payoutId)
         .run();
+
+      if ((upd.meta?.changes ?? 0) === 0) {
+        return { status: 409, body: { ok: false, code: 'ALREADY_PAID', message: '이미 지급 처리되었어요.' } };
+      }
 
       await recordAdminLog(
         db,
         'PAYOUT_PAID',
         payoutId,
-        { display_name: payout.display_name, coins: payout.coins, grade_level: payout.grade_level },
+        {
+          display_name: payout.display_name,
+          coins: coinsAtPay,
+          grade_level: payout.grade_level,
+          grade_tier: getGradeTierName(payout.grade_level),
+        },
         nowMs
       );
       const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
-      return { status: 200, body: { ok: true, payout: updated } };
+      return { status: 200, body: { ok: true, payout: enrichGradeFields(updated) } };
     },
 
     async undoPayoutPaid(payoutId) {
@@ -378,15 +435,9 @@ export function createAdminService(db, env, deps = {}) {
         .bind(nowMs, payoutId)
         .run();
 
-      await recordAdminLog(
-        db,
-        'PAYOUT_UNDO',
-        payoutId,
-        { display_name: payout.display_name },
-        nowMs
-      );
+      await recordAdminLog(db, 'PAYOUT_UNDO', payoutId, { display_name: payout.display_name }, nowMs);
       const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
-      return { status: 200, body: { ok: true, payout: updated } };
+      return { status: 200, body: { ok: true, payout: enrichGradeFields(updated) } };
     },
 
     async cancelPayout(payoutId, reason) {
@@ -418,7 +469,7 @@ export function createAdminService(db, env, deps = {}) {
         nowMs
       );
       const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
-      return { status: 200, body: { ok: true, payout: updated } };
+      return { status: 200, body: { ok: true, payout: enrichGradeFields(updated) } };
     },
 
     async allowExtraPlay(studentId) {
@@ -490,7 +541,7 @@ export function createAdminService(db, env, deps = {}) {
         status: 200,
         body: {
           ok: true,
-          sessions: sessionsRes.results || [],
+          sessions: (sessionsRes.results || []).map(enrichGradeFields),
           adminLogs: logsRes.results || [],
         },
       };
@@ -522,7 +573,7 @@ export function createAdminService(db, env, deps = {}) {
         body: {
           ok: true,
           session: {
-            ...session,
+            ...enrichGradeFields(session),
             state: JSON.parse(session.state_json),
           },
           moves: (movesRes.results || []).map((m) => ({
@@ -562,6 +613,14 @@ export function createAdminService(db, env, deps = {}) {
         grade_coins: { ...current.grade_coins },
       };
 
+      if (patch.entry_code !== undefined) {
+        const code = normalizeEntryCode(patch.entry_code);
+        if (code.length < 1 || code.length > 24) {
+          return { status: 400, body: { ok: false, message: '입장용 고정 코드는 1~24자로 입력해 주세요.' } };
+        }
+        next.entry_code = code;
+      }
+
       if (patch.entry_expiry_minutes !== undefined) {
         const mins = Number(patch.entry_expiry_minutes);
         if (!Number.isInteger(mins) || mins < 1 || mins > 180) {
@@ -584,6 +643,7 @@ export function createAdminService(db, env, deps = {}) {
         return { status: 400, body: { ok: false, message: '최소값이 최대값보다 클 수 없어요.' } };
       }
 
+      let coinsChanged = false;
       if (patch.grade_coins && typeof patch.grade_coins === 'object') {
         for (let g = 1; g <= 10; g++) {
           if (patch.grade_coins[g] !== undefined) {
@@ -591,6 +651,7 @@ export function createAdminService(db, env, deps = {}) {
             if (!Number.isInteger(c) || c < 0 || c > 1000) {
               return { status: 400, body: { ok: false, message: `${g}등급 코인 수가 올바르지 않아요.` } };
             }
+            if (next.grade_coins[g] !== c) coinsChanged = true;
             next.grade_coins[g] = c;
           }
         }
@@ -598,6 +659,15 @@ export function createAdminService(db, env, deps = {}) {
 
       for (const [k, v] of Object.entries(next)) {
         await saveSetting(db, k, v, nowMs);
+      }
+
+      if (coinsChanged) {
+        for (let g = 1; g <= 10; g++) {
+          await db
+            .prepare(`UPDATE payouts SET coins = ?, updated_at = ? WHERE status = 'PENDING' AND grade_level = ?`)
+            .bind(next.grade_coins[g], nowMs, g)
+            .run();
+        }
       }
 
       await recordAdminLog(db, 'SETTINGS_UPDATE', null, next, nowMs);

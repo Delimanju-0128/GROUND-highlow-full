@@ -1,4 +1,4 @@
-import { GAME_CONFIG, GRADE_BOUNDARIES } from './config.js';
+import { DEFAULT_SETTINGS, GAME_CONFIG, GRADE_BOUNDARIES, GRADE_TIERS } from './config.js';
 
 export const SUITS = ['♠', '♥', '♦', '♣'];
 export const MIN_RANK = 2;
@@ -89,8 +89,18 @@ export function calculateGrade(score) {
   return 1;
 }
 
+export function getGradeTierName(grade) {
+  return GRADE_TIERS[Number(grade)] || GRADE_TIERS[1];
+}
+
+export function formatGradeLabel(grade) {
+  const g = Number(grade) || 1;
+  return `${g}등급 · ${getGradeTierName(g)}`;
+}
+
 /**
- * Validates and formats student entry fields (Section 6.3).
+ * Validates and formats student entry fields (Section 6.3, 20.1).
+ * Default ranges: grade 1~3, class 1~10, number 1~35.
  * student_id: 1-digit grade + 2-digit class + 2-digit number (e.g., 10506)
  * display_name: `${student_id}_${name}` (e.g., 10506_김은주)
  */
@@ -99,12 +109,12 @@ export function validateStudentInput({ grade, classNo, studentNo, name }, ranges
   const c = Number(classNo);
   const n = Number(studentNo);
 
-  const gMin = ranges?.grade_min ?? 1;
-  const gMax = ranges?.grade_max ?? 3;
-  const cMin = ranges?.class_min ?? 1;
-  const cMax = ranges?.class_max ?? 20;
-  const nMin = ranges?.number_min ?? 1;
-  const nMax = ranges?.number_max ?? 40;
+  const gMin = ranges?.grade_min ?? DEFAULT_SETTINGS.grade_min;
+  const gMax = ranges?.grade_max ?? DEFAULT_SETTINGS.grade_max;
+  const cMin = ranges?.class_min ?? DEFAULT_SETTINGS.class_min;
+  const cMax = ranges?.class_max ?? DEFAULT_SETTINGS.class_max;
+  const nMin = ranges?.number_min ?? DEFAULT_SETTINGS.number_min;
+  const nMax = ranges?.number_max ?? DEFAULT_SETTINGS.number_max;
 
   if (!Number.isInteger(g) || g < gMin || g > gMax) {
     return { ok: false, error: `학년은 ${gMin}~${gMax} 사이여야 해요.` };
@@ -135,6 +145,24 @@ export function validateStudentInput({ grade, classNo, studentNo, name }, ranges
     studentId,
     displayName,
   };
+}
+
+export function normalizeEntryCode(code) {
+  return typeof code === 'string' ? code.trim() : '';
+}
+
+export function verifyEntryCode(submittedCode, expectedCode) {
+  const sub = normalizeEntryCode(submittedCode);
+  const exp = normalizeEntryCode(expectedCode ?? DEFAULT_SETTINGS.entry_code);
+  if (!sub) {
+    return { ok: false, code: 'ENTRY_CODE_REQUIRED', error: '담당자에게 안내받은 입장 코드를 입력해 주세요.' };
+  }
+  // Compare case-insensitively for ASCII letters so mobile keyboard auto-case doesn't frustrate booth guests,
+  // while still rejecting any wrong code.
+  if (sub.toUpperCase() !== exp.toUpperCase()) {
+    return { ok: false, code: 'INVALID_ENTRY_CODE', error: '입장 코드가 올바르지 않아요. 담당자에게 확인해 주세요.' };
+  }
+  return { ok: true };
 }
 
 /**
@@ -172,7 +200,7 @@ export function drawUniformCard(rng) {
 }
 
 export function getCardBand(rank) {
-  // 낡은 전화기: 높은 구간 (9-A) vs 낮은 구간 (2-8)
+  // 낡은 전화기: 높은 구간 (9~A) vs 낮은 구간 (2~8)
   return rank >= 9 ? 'HIGH_BAND' : 'LOW_BAND';
 }
 

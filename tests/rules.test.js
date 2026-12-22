@@ -1,17 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GRADE_BOUNDARIES, GRADE_TIERS } from '../shared/config.js';
 import {
   buildUtf8BomCsv,
   calculateGrade,
   calculateWinGain,
   difficultyFactor,
   evaluatePrediction,
+  formatGradeLabel,
+  getGradeTierName,
   isChoiceAllowed,
   multiplierM,
   validateStudentInput,
+  verifyEntryCode,
 } from '../shared/rules.js';
 
-test('multiplierM follows v1.4 exact sequence', () => {
+test('multiplierM follows exact confirmed sequence', () => {
   assert.equal(multiplierM(0), 1);
   assert.equal(multiplierM(1), 1.5);
   assert.equal(multiplierM(2), 2);
@@ -32,7 +36,7 @@ test('impossible predictions are disallowed', () => {
   assert.equal(isChoiceAllowed(8, 'LOW'), true);
 });
 
-test('difficultyFactor and calculateWinGain match v1.4 formulas', () => {
+test('difficultyFactor and calculateWinGain match confirmed formulas', () => {
   // r=8 HIGH: p = 6/12 = 0.5 -> d = 1.0, s=0->1: deltaM = 0.5 -> gain = 50
   assert.equal(difficultyFactor(8, 'HIGH'), 1.0);
   assert.equal(calculateWinGain(8, 'HIGH', 0), 50);
@@ -64,48 +68,82 @@ test('evaluatePrediction handles WIN, LOSE, and PUSH', () => {
   assert.equal(evaluatePrediction(8, 12, 'LOW'), 'LOSE');
 });
 
-test('calculateGrade matches all 10 grade boundaries', () => {
+test('calculateGrade and LoL 10-tier names match all boundaries', () => {
+  const expectedTiers = {
+    1: '아이언',
+    2: '브론즈',
+    3: '실버',
+    4: '골드',
+    5: '플래티넘',
+    6: '에메랄드',
+    7: '다이아몬드',
+    8: '마스터',
+    9: '그랜드마스터',
+    10: '챌린저',
+  };
+  assert.deepEqual(GRADE_TIERS, expectedTiers);
+  assert.equal(GRADE_BOUNDARIES.length, 10);
+
   const cases = [
-    [0, 1],
-    [1, 2],
-    [199, 2],
-    [200, 3],
-    [399, 3],
-    [400, 4],
-    [599, 4],
-    [600, 5],
-    [799, 5],
-    [800, 6],
-    [999, 6],
-    [1000, 7],
-    [1299, 7],
-    [1300, 8],
-    [1599, 8],
-    [1600, 9],
-    [1999, 9],
-    [2000, 10],
-    [5500, 10],
+    [0, 1, '아이언'],
+    [1, 2, '브론즈'],
+    [199, 2, '브론즈'],
+    [200, 3, '실버'],
+    [399, 3, '실버'],
+    [400, 4, '골드'],
+    [599, 4, '골드'],
+    [600, 5, '플래티넘'],
+    [799, 5, '플래티넘'],
+    [800, 6, '에메랄드'],
+    [999, 6, '에메랄드'],
+    [1000, 7, '다이아몬드'],
+    [1299, 7, '다이아몬드'],
+    [1300, 8, '마스터'],
+    [1599, 8, '마스터'],
+    [1600, 9, '그랜드마스터'],
+    [1999, 9, '그랜드마스터'],
+    [2000, 10, '챌린저'],
+    [5500, 10, '챌린저'],
   ];
-  for (const [score, expected] of cases) {
-    assert.equal(calculateGrade(score), expected, `score ${score} should be grade ${expected}`);
+  for (const [score, expectedGrade, expectedTier] of cases) {
+    const g = calculateGrade(score);
+    assert.equal(g, expectedGrade, `score ${score} should be grade ${expectedGrade}`);
+    assert.equal(getGradeTierName(g), expectedTier);
+    assert.equal(formatGradeLabel(g), `${expectedGrade}등급 · ${expectedTier}`);
   }
 });
 
-test('validateStudentInput formats display_name and rejects invalid characters', () => {
+test('validateStudentInput enforces 1~3 / 1~10 / 1~35 ranges and Korean/English 1~10 names', () => {
   const ok = validateStudentInput({ grade: 1, classNo: 5, studentNo: 6, name: '  김은주  ' });
   assert.equal(ok.ok, true);
   assert.equal(ok.studentId, '10506');
   assert.equal(ok.displayName, '10506_김은주');
 
-  const okEn = validateStudentInput({ grade: 3, classNo: 20, studentNo: 40, name: 'Alice' });
-  assert.equal(okEn.ok, true);
-  assert.equal(okEn.displayName, '32040_Alice');
+  const okMax = validateStudentInput({ grade: 3, classNo: 10, studentNo: 35, name: 'Alice' });
+  assert.equal(okMax.ok, true);
+  assert.equal(okMax.displayName, '31035_Alice');
 
+  // Out-of-range defaults (class > 10, number > 35, grade > 3) rejected!
+  assert.equal(validateStudentInput({ grade: 3, classNo: 11, studentNo: 1, name: '김은주' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 3, classNo: 10, studentNo: 36, name: '김은주' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 4, classNo: 1, studentNo: 1, name: '김은주' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 0, classNo: 1, studentNo: 1, name: '김은주' }).ok, false);
+
+  // Invalid names rejected
   assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '홍길동!' }).ok, false);
   assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '홍😊' }).ok, false);
   assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '홍 12' }).ok, false);
+  assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: 'ㄱㄴㄷ' }).ok, false);
   assert.equal(validateStudentInput({ grade: 1, classNo: 1, studentNo: 1, name: '가나다라마바사아자차카' }).ok, false);
-  assert.equal(validateStudentInput({ grade: 4, classNo: 1, studentNo: 1, name: '홍길동' }).ok, false);
+});
+
+test('verifyEntryCode checks missing, wrong, and matching booth entry codes', () => {
+  assert.equal(verifyEntryCode('', 'GROUND').ok, false);
+  assert.equal(verifyEntryCode('   ', 'GROUND').code, 'ENTRY_CODE_REQUIRED');
+  assert.equal(verifyEntryCode('WRONG', 'GROUND').ok, false);
+  assert.equal(verifyEntryCode('WRONG', 'GROUND').code, 'INVALID_ENTRY_CODE');
+  assert.equal(verifyEntryCode('GROUND', 'GROUND').ok, true);
+  assert.equal(verifyEntryCode(' ground ', 'GROUND').ok, true);
 });
 
 test('buildUtf8BomCsv prefixes BOM and neutralizes Excel formula injection', () => {

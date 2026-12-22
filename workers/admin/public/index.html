@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>GROUND 하이로우 관리자 — CODRISM</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2313161b' stroke='%23e7bf65' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23e7bf65'%3EG%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23161113' stroke='%23e7bf65' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23e7bf65'%3EG%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/admin.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
       <div class="login-card">
         <div class="brand-chip">GROUND · CODRISM</div>
         <h1 class="login-title">관리자 로그인</h1>
-        <p class="login-sub">운영자 비밀번호를 입력해 주세요. (12시간 세션 · 5회 실패 시 1분 잠금)</p>
+        <p class="login-sub">운영자 비밀번호를 입력해 주세요.<br />(12시간 쿠키 세션 · 5회 연속 실패 시 1분 잠금)</p>
         <form id="login-form" class="login-form">
           <input
             id="login-password"
@@ -30,7 +30,7 @@
       </div>
     </section>
 
-    <!-- AUTHENTICATED SHELL -->
+    <!-- AUTHENTICATED SHELL (Mobile Portrait Optimized) -->
     <section id="view-shell" class="admin-shell hidden">
       <header class="top-header">
         <div>
@@ -46,9 +46,17 @@
       <main class="main-content">
         <!-- TAB 1: 진행·지급 -->
         <section id="tab-ops" class="tab-panel active">
+          <div class="entry-code-banner">
+            <div>
+              <span class="code-banner-label">현재 부스 입장용 고정 코드</span>
+              <strong id="ops-entry-code" class="code-banner-val">GROUND</strong>
+            </div>
+            <button id="btn-jump-code-setting" class="btn-sm gold" type="button">코드 변경</button>
+          </div>
+
           <div class="section-card">
             <div class="section-head">
-              <h2>실시간 진행 중</h2>
+              <h2>실시간 진행 · 대기실</h2>
               <span id="live-count" class="count-badge">0</span>
             </div>
             <div id="live-list" class="card-list"></div>
@@ -76,6 +84,14 @@
               <span id="paid-count" class="count-badge">0</span>
             </div>
             <div id="paid-list" class="card-list"></div>
+          </div>
+
+          <div id="cancelled-section" class="section-card hidden">
+            <div class="section-head">
+              <h2>최근 지급 취소 내역</h2>
+              <span id="cancelled-count" class="count-badge warn">0</span>
+            </div>
+            <div id="cancelled-list" class="card-list"></div>
           </div>
         </section>
 
@@ -119,7 +135,28 @@
           <form id="settings-form" class="settings-form">
             <div class="section-card">
               <div class="section-head">
-                <h2>등급별 지급 코인 (1~10등급)</h2>
+                <h2>참가비 확인용 입장 고정 코드</h2>
+              </div>
+              <p class="setting-help">
+                참가비를 낸 손님에게 구두 또는 안내판으로 알려 주는 부스 공통 입장 코드입니다. (기본값: GROUND)
+              </p>
+              <label class="field-item">
+                <span>현재 입장용 고정 코드 (1~24자)</span>
+                <input
+                  id="set-entry-code"
+                  class="input-field code-field"
+                  type="text"
+                  maxlength="24"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                />
+              </label>
+            </div>
+
+            <div class="section-card">
+              <div class="section-head">
+                <h2>등급별 지급 코인 (1~10등급 · LoL 티어)</h2>
               </div>
               <div id="grade-coins-grid" class="grade-coins-grid"></div>
             </div>
@@ -130,7 +167,7 @@
               </div>
               <table class="readonly-table">
                 <thead>
-                  <tr><th>등급</th><th>점수 구간</th></tr>
+                  <tr><th>등급 · 티어</th><th>점수 구간</th></tr>
                 </thead>
                 <tbody id="grade-bounds-body"></tbody>
               </table>
@@ -142,7 +179,7 @@
               </div>
               <div class="form-grid">
                 <label class="field-item">
-                  <span>입장 만료 (분)</span>
+                  <span>입장 유효 시간 (분)</span>
                   <input id="set-expiry" class="input-field compact" type="number" min="1" max="180" />
                 </label>
                 <div class="range-row">
@@ -186,14 +223,14 @@
               <h2>데이터 초기화</h2>
             </div>
             <p class="danger-desc">
-              초기화 전 현재 기록이 자동으로 CSV 다운로드되며, 모든 입장·세션·지급·차단 기록이 삭제돼요.
+              초기화 전 현재 기록이 자동으로 UTF-8 BOM CSV로 다운로드되며, 모든 입장·세션·지급·차단 기록이 삭제돼요.
             </p>
             <button id="btn-open-reset" class="btn-danger" type="button">전체 데이터 초기화</button>
           </div>
         </section>
       </main>
 
-      <!-- FIXED BOTTOM TABS (진행·지급 / 기록 / 설정 — NO code issuing tab!) -->
+      <!-- FIXED BOTTOM TABS (진행·지급 / 기록 / 설정) -->
       <nav class="bottom-tabs" aria-label="관리자 메뉴">
         <button class="tab-btn active" data-tab="ops" type="button">
           <span class="tab-icon">⚡</span>
@@ -213,7 +250,7 @@
     <!-- UNDO TOAST -->
     <div id="undo-toast" class="undo-toast hidden" role="status">
       <span id="undo-text">지급 완료 처리했어요.</span>
-      <button id="btn-undo-payout" class="btn-undo" type="button">실행 취소</button>
+      <button id="btn-undo-payout" class="btn-undo" type="button">되돌리기</button>
     </div>
 
     <!-- MODAL (Session Detail / Cancel Reason / Reset Confirm) -->
