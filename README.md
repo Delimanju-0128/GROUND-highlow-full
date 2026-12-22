@@ -14,6 +14,14 @@ CODRISM 동아리 부스 **GROUND**용 모바일 세로 전용 탑뷰 3D 카지�
 ## 구조
 
 - `migrations/0001_init.sql` — D1 / SQLite 스키마 (`entries`, `sessions`, `moves`, `payouts`, `allowances`, `blocked_attempts`, `admin_log`, `settings`)
+- `migrations/0002_moves_unique.sql` — `moves(session_id, seq)` UNIQUE 인덱스 (같은 요청이 두 번 와도 카드 기록 1행). 기존 중복 행은 먼저 정리됨
+
+### 동시성 규칙 (2라운드B)
+- 모든 게임 동작은 `sessions.last_seq` 기준 CAS(조건부 UPDATE)로 저장돼요. 같은 seq 재전송은 dedupe, 다른 요청이 먼저 저장되면 `409 CONFLICT`(최신 세션 포함)로 응답하고, 기록(`moves`)은 저장이 성공한 뒤에만 남겨요.
+- 시간 종료 처리(finalize)도 `last_seq`를 올리는 CAS라서, 종료 직전 경쟁 요청이 FINISHED 세션의 금고를 덮어쓰지 못해요.
+- 본게임 진행 중인 학번을 다른 기기에서 다시 입력하면 `409 MAIN_IN_PROGRESS`만 반환해요(세션 정보 없음, 관리자 차단 목록에 기록). 원래 기기는 저장된 세션으로 이어하기가 돼요.
+- 손님 결과 화면의 LIVE 시계는 서버 시각(`serverNow`) 기준이고, 결과 화면과 관리자 지급 대기 행에 같은 **확인 코드**(세션 ID 끝 4자리)가 표시돼요.
+- 관리자 입장 코드는 영문·숫자 2~20자만 허용해요(6자 이상 권장).
 - `shared/` — 핵심 게임 규칙·점수 계산·LoL 티어 등급·상수 (`config.js`, `rules.js`, `db-helpers.js`)
 - `workers/player/` — 손님 모바일 앱 (`ground-highlow`, 관리자 라우트·코드·비밀번호 없음)
 - `workers/admin/` — 관리자 모바일 앱 (`ground-highlow-admin`, 환경변수 비밀번호·12시간 쿠키·5회 실패 1분 잠금)

@@ -5,6 +5,7 @@ import {
   MAX_RANK,
   calculateGrade,
   calculateWinGain,
+  confirmCodeOf,
   cryptoRandomFloat,
   cryptoRandomInt,
   difficultyFactor,
@@ -201,6 +202,7 @@ export function serializeSessionForClient(sessionRow, state, nowMs) {
     tickets: sessionRow.tickets,
     lastSeq: sessionRow.last_seq,
     serverNow: nowMs,
+    confirmCode: sessionRow.mode === 'MAIN' ? confirmCodeOf(sessionRow.id) : null,
     timer: {
       remainingMs,
       rawRemainingMs: Math.round(effectiveState.clock.remainingMs),
@@ -256,7 +258,7 @@ export function createGameService(db, deps = {}) {
   async function logMove(sessionId, seq, payload, nowMs) {
     await db
       .prepare(
-        `INSERT INTO moves (
+        `INSERT OR IGNORE INTO moves (
           session_id, seq, move_type, choice, prev_rank, prev_suit, next_rank, next_suit,
           outcome, pot_before, pot_after, vault_before, vault_after, streak_before, streak_after,
           tickets_delta, details_json, created_at
@@ -285,10 +287,26 @@ export function createGameService(db, deps = {}) {
       .run();
   }
 
+  // Optimistic-concurrency (CAS) helpers.
+  // Every row loaded for mutation remembers the last_seq it was read with (`__casSeq`).
+  // Writes only succeed when last_seq is unchanged AND the session is not FINISHED.
+  function casSeqOf(row) {
+    return Number.isInteger(row.__casSeq) ? row.__casSeq : row.last_seq;
+  }
+
+  async function readSessionRow(sessionId) {
+    const row = await db.prepare('SELECT * FROM sessions WHERE id = ?').bind(sessionId).first();
+    if (row) row.__casSeq = row.last_seq;
+    return row;
+  }
+
   async function finalizeSession(sessionRow, state, nowMs, reason = 'TIMEOUT') {
     if (sessionRow.status === 'FINISHED') {
       return { session: sessionRow, state };
     }
+    const expectedSeq = casSeqOf(sessionRow);
+    // Finalizing bumps last_seq so any racing action that loaded the old row fails its CAS.
+    const finalSeq = Math.max(Number(sessionRow.last_seq) || 0, expectedSeq + 1);
 
     // Important: even if diceLockWinsNeeded > 0 or goldChipActive, timeout NEVER deducts from vault!
     const finalScore = sessionRow.vault; // Unbanked pot disappears on timeout
@@ -310,24 +328,26 @@ export function createGameService(db, deps = {}) {
       .prepare(
         `UPDATE sessions
          SET status = 'FINISHED', ended_at = ?, pot = ?, streak = 0,
-             final_score = ?, grade_level = ?, state_json = ?, updated_at = ?
-         WHERE id = ? AND status != 'FINISHED'`
+             final_score = ?, grade_level = ?, last_seq = ?, state_json = ?, updated_at = ?
+         WHERE id = ? AND status != 'FINISHED' AND last_seq = ?`
       )
       .bind(
         nowMs,
         GAME_CONFIG.basePot,
         finalScore,
         gradeLevel,
+        finalSeq,
         JSON.stringify(state),
         nowMs,
-        sessionRow.id
+        sessionRow.id,
+        expectedSeq
       )
       .run();
 
     if ((updateRes.meta?.changes ?? 0) > 0) {
       await logMove(
         sessionRow.id,
-        sessionRow.last_seq + 1,
+        finalSeq,
         {
           moveType: 'TIMEOUT',
           outcome: reason,
@@ -379,12 +399,27 @@ export function createGameService(db, deps = {}) {
       }
     }
 
-    const fresh = await db.prepare('SELECT * FROM sessions WHERE id = ?').bind(sessionRow.id).first();
-    return { session: fresh, state: JSON.parse(fresh.state_json) };
+    const fresh = await readSessionRow(sessionRow.id);
+    const freshState = JSON.parse(fresh.state_json);
+    if ((updateRes.meta?.changes ?? 0) === 0 && fresh.status !== 'FINISHED') {
+      // A concurrent action committed first (last_seq moved). Caller must reload and retry.
+      return { session: fresh, state: freshState, conflict: true };
+    }
+    return { session: fresh, state: freshState };
   }
 
-  async function loadSessionAndAdvance(sessionId, nowMs, { checkTimeout = true, useGrace = false } = {}) {
-    const row = await db.prepare('SELECT * FROM sessions WHERE id = ?').bind(sessionId).first();
+  async function loadSessionAndAdvance(sessionId, nowMs, opts = {}) {
+    // Retry when a timeout-finalize loses its CAS against a concurrent action (re-read fresh state).
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const loaded = await loadSessionAndAdvanceOnce(sessionId, nowMs, opts);
+      if (!loaded || !loaded.conflict) return loaded;
+    }
+    const row = await readSessionRow(sessionId);
+    return row ? { session: row, state: JSON.parse(row.state_json), timedOut: row.status === 'FINISHED' } : null;
+  }
+
+  async function loadSessionAndAdvanceOnce(sessionId, nowMs, { checkTimeout = true, useGrace = false } = {}) {
+    const row = await readSessionRow(sessionId);
     if (!row) return null;
     const state = JSON.parse(row.state_json);
     if (!Number.isInteger(state.normalDrawCount)) {
@@ -413,6 +448,7 @@ export function createGameService(db, deps = {}) {
       if (checkTimeout && !state.clock.cutscenePaused && state.clock.remainingMs <= threshold) {
         const reason = state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
         const finalized = await finalizeSession(row, state, nowMs, reason);
+        if (finalized.conflict) return { ...finalized, timedOut: false };
         return { ...finalized, timedOut: true };
       }
     }
@@ -420,14 +456,17 @@ export function createGameService(db, deps = {}) {
     return { session: row, state, timedOut: false };
   }
 
+  // CAS save: succeeds only if nobody else committed since this row was loaded and the
+  // session is still open. Returns false on conflict; callers must NOT log the move then.
   async function saveSession(session, state, nowMs) {
-    await db
+    const expectedSeq = casSeqOf(session);
+    const res = await db
       .prepare(
         `UPDATE sessions
          SET vault = ?, pot = ?, streak = ?, max_streak = ?,
              current_rank = ?, current_suit = ?, draw_count = ?, tickets = ?,
              last_seq = ?, state_json = ?, updated_at = ?
-         WHERE id = ?`
+         WHERE id = ? AND last_seq = ? AND status != 'FINISHED'`
       )
       .bind(
         session.vault,
@@ -441,9 +480,50 @@ export function createGameService(db, deps = {}) {
         session.last_seq,
         JSON.stringify(state),
         nowMs,
-        session.id
+        session.id,
+        expectedSeq
       )
       .run();
+    if ((res.meta?.changes ?? 0) === 0) return false;
+    session.__casSeq = session.last_seq;
+    return true;
+  }
+
+  // Lost a CAS race: re-read and answer as dedupe (same/older seq), finished, or 409 CONFLICT.
+  async function conflictResponse(sessionId, seq, nowMs) {
+    const fresh = await readSessionRow(sessionId);
+    if (!fresh) {
+      return { status: 404, body: { ok: false, code: 'SESSION_NOT_FOUND', message: '세션을 찾을 수 없어요.' } };
+    }
+    const session = serializeSessionForClient(fresh, JSON.parse(fresh.state_json), nowMs);
+    if (fresh.status === 'FINISHED') {
+      return { status: 200, body: { ok: true, timedOut: true, session } };
+    }
+    if (seq <= fresh.last_seq) {
+      return { status: 200, body: { ok: true, deduped: true, timedOut: false, session } };
+    }
+    return {
+      status: 409,
+      body: {
+        ok: false,
+        code: 'CONFLICT',
+        message: '다른 요청이 먼저 처리됐어요. 화면을 새로 맞췄으니 다시 눌러 주세요.',
+        session,
+      },
+    };
+  }
+
+  async function finalizeFromAction(session, state, nowMs, reason, seq) {
+    const finalized = await finalizeSession(session, state, nowMs, reason);
+    if (finalized.conflict) return conflictResponse(session.id, seq, nowMs);
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        timedOut: true,
+        session: serializeSessionForClient(finalized.session, finalized.state, nowMs),
+      },
+    };
   }
 
   return {
@@ -503,30 +583,38 @@ export function createGameService(db, deps = {}) {
       const { grade, classNo, studentNo, name, studentId, displayName } = validation;
       const allowance = await ensureAllowanceRow(db, studentId, nowMs);
 
+      // A live MAIN game for this student id must NEVER be handed to another device by re-typing the id.
+      // The original device resumes via its own localStorage sessionId + /api/resume.
+      const activeMain = await db
+        .prepare(
+          `SELECT id FROM sessions WHERE student_id = ? AND mode = 'MAIN' AND status != 'FINISHED' ORDER BY created_at DESC LIMIT 1`
+        )
+        .bind(studentId)
+        .first();
+      if (activeMain) {
+        // Advance the clock first: a stalled game that already ran out is finalized (then normal rules apply).
+        const loaded = await loadSessionAndAdvance(activeMain.id, nowMs);
+        if (loaded && loaded.session.status !== 'FINISHED') {
+          await db
+            .prepare(
+              `INSERT INTO blocked_attempts (student_id, display_name, reason, resolved, created_at)
+               VALUES (?, ?, 'MAIN_IN_PROGRESS', 0, ?)`
+            )
+            .bind(studentId, displayName, nowMs)
+            .run();
+          return {
+            status: 409,
+            body: {
+              ok: false,
+              code: 'MAIN_IN_PROGRESS',
+              message: '이미 본게임이 진행 중이에요. 담당자에게 문의하세요',
+            },
+          };
+        }
+      }
+
       const allowedPlays = 1 + (allowance.extra_plays || 0);
       if ((allowance.main_plays_used || 0) >= allowedPlays) {
-        // Check if student currently has an unfinished MAIN session to resume
-        const activeMain = await db
-          .prepare(
-            `SELECT * FROM sessions WHERE student_id = ? AND mode = 'MAIN' AND status != 'FINISHED' ORDER BY created_at DESC LIMIT 1`
-          )
-          .bind(studentId)
-          .first();
-        if (activeMain) {
-          const loaded = await loadSessionAndAdvance(activeMain.id, nowMs);
-          if (loaded && loaded.session.status !== 'FINISHED') {
-            return {
-              status: 200,
-              body: {
-                ok: true,
-                state: 'GAME',
-                entryId: loaded.session.entry_id,
-                session: serializeSessionForClient(loaded.session, loaded.state, nowMs),
-              },
-            };
-          }
-        }
-
         await db
           .prepare(
             `INSERT INTO blocked_attempts (student_id, display_name, reason, resolved, created_at)
@@ -547,13 +635,23 @@ export function createGameService(db, deps = {}) {
         };
       }
 
-      // Expire any previous WAITING entries for this student
-      await db
+      // Expire any previous WAITING entries for this student (one waiting entry per student id).
+      // Record it so staff can spot someone re-typing another student's id.
+      const expiredPrev = await db
         .prepare(
           `UPDATE entries SET status = 'EXPIRED', updated_at = ? WHERE student_id = ? AND status = 'WAITING'`
         )
         .bind(nowMs, studentId)
         .run();
+      if ((expiredPrev.meta?.changes ?? 0) > 0) {
+        await db
+          .prepare(
+            `INSERT INTO blocked_attempts (student_id, display_name, reason, resolved, created_at)
+             VALUES (?, ?, 'DUPLICATE_ENTRY', 0, ?)`
+          )
+          .bind(studentId, displayName, nowMs)
+          .run();
+      }
 
       const expiryMinutes = Math.max(1, Number(settings.entry_expiry_minutes) || 30);
       const expiresAt = nowMs + expiryMinutes * 60 * 1000;
@@ -1056,7 +1154,9 @@ export function createGameService(db, deps = {}) {
         session.started_at = nowMs;
         state.clock.lastTickAt = nowMs;
         await db
-          .prepare(`UPDATE sessions SET status = 'ACTIVE', started_at = ?, updated_at = ? WHERE id = ?`)
+          .prepare(
+            `UPDATE sessions SET status = 'ACTIVE', started_at = ?, updated_at = ? WHERE id = ? AND status = 'READY'`
+          )
           .bind(nowMs, nowMs, session.id)
           .run();
       }
@@ -1071,18 +1171,10 @@ export function createGameService(db, deps = {}) {
         // If Dynamite explosion (or elapsed clock) dropped remainingMs to <= 0, immediately end game!
         if (state.clock.remainingMs <= 0) {
           const reason = state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
-          const finalized = await finalizeSession(session, state, nowMs, reason);
-          return {
-            status: 200,
-            body: {
-              ok: true,
-              timedOut: true,
-              session: serializeSessionForClient(finalized.session, finalized.state, nowMs),
-            },
-          };
+          return finalizeFromAction(session, state, nowMs, reason, seq);
         }
 
-        await saveSession(session, state, nowMs);
+        if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
         return {
           status: 200,
           body: { ok: true, session: serializeSessionForClient(session, state, nowMs) },
@@ -1096,15 +1188,7 @@ export function createGameService(db, deps = {}) {
         state.clock.lastTickAt = nowMs;
         if (state.clock.remainingMs <= 0) {
           const reason = state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
-          const finalized = await finalizeSession(session, state, nowMs, reason);
-          return {
-            status: 200,
-            body: {
-              ok: true,
-              timedOut: true,
-              session: serializeSessionForClient(finalized.session, finalized.state, nowMs),
-            },
-          };
+          return finalizeFromAction(session, state, nowMs, reason, seq);
         }
       }
 
@@ -1119,7 +1203,7 @@ export function createGameService(db, deps = {}) {
         state.clock.inStore = true;
         state.lastEvent = { type: 'STORE_ENTER', at: nowMs };
         session.last_seq = seq;
-        await saveSession(session, state, nowMs);
+        if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
         await logMove(
           session.id,
           seq,
@@ -1147,7 +1231,7 @@ export function createGameService(db, deps = {}) {
         state.clock.inStore = false;
         state.lastEvent = { type: 'STORE_EXIT', at: nowMs };
         session.last_seq = seq;
-        await saveSession(session, state, nowMs);
+        if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
         await logMove(
           session.id,
           seq,
@@ -1170,6 +1254,12 @@ export function createGameService(db, deps = {}) {
           return {
             status: 400,
             body: { ok: false, code: 'PRACTICE_ITEMS_DISABLED', message: '연습 모드에서는 아이템 사용 불가' },
+          };
+        }
+        if (!state.clock.inStore) {
+          return {
+            status: 400,
+            body: { ok: false, code: 'NOT_IN_STORE', message: 'STORE에 들어간 뒤에 구매할 수 있어요.' },
           };
         }
         const itemId = payload.itemId;
@@ -1209,7 +1299,7 @@ export function createGameService(db, deps = {}) {
         };
         session.last_seq = seq;
 
-        await saveSession(session, state, nowMs);
+        if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
         await logMove(
           session.id,
           seq,
@@ -1276,6 +1366,26 @@ export function createGameService(db, deps = {}) {
           };
         }
 
+        // Old Phone: validate a free future slot (1..5) BEFORE consuming the item or pausing the clock.
+        let phoneAvailableOffsets = null;
+        if (itemId === 'old_phone') {
+          const baseNormalDraws = state.normalDrawCount || 0;
+          phoneAvailableOffsets = [];
+          for (let off = item.minOffset; off <= item.maxOffset; off++) {
+            if (!state.phoneCommitments[baseNormalDraws + off]) phoneAvailableOffsets.push(off);
+          }
+          if (phoneAvailableOffsets.length === 0) {
+            return {
+              status: 400,
+              body: {
+                ok: false,
+                code: 'PHONE_NO_SLOT',
+                message: '앞으로 1~5번째 카드가 모두 예언되어 있어요. 지금은 낡은 전화기를 쓸 수 없어요.',
+              },
+            };
+          }
+        }
+
         const vaultBefore = session.vault;
         const potBefore = session.pot;
         const streakBefore = session.streak;
@@ -1329,21 +1439,10 @@ export function createGameService(db, deps = {}) {
           effectResult.roll = roll;
           effectResult.message = `검은 주사위 ${roll}! 다음 첫 예측 적중 시 +${roll}연승 점프!`;
         } else if (itemId === 'old_phone') {
-          // Pick random unreserved offset among future normal cards 1..5
+          // Pick random unreserved offset among future normal cards 1..5 (validated above; never beyond 5)
           const baseNormalDraws = state.normalDrawCount || 0;
-          const available = [];
-          for (let off = item.minOffset; off <= item.maxOffset; off++) {
-            const target = baseNormalDraws + off;
-            if (!state.phoneCommitments[target]) available.push(off);
-          }
-          let offset;
-          if (available.length > 0) {
-            offset = available[cryptoRandomInt(0, available.length - 1, itemRng)];
-          } else {
-            let off = item.maxOffset + 1;
-            while (state.phoneCommitments[baseNormalDraws + off]) off++;
-            offset = off;
-          }
+          const available = phoneAvailableOffsets;
+          const offset = available[cryptoRandomInt(0, available.length - 1, itemRng)];
           const targetNormalDraw = baseNormalDraws + offset;
           const futureCard = drawUniformCard(cardRng);
           const band = getCardBand(futureCard.rank);
@@ -1391,7 +1490,7 @@ export function createGameService(db, deps = {}) {
         };
         session.last_seq = seq;
 
-        await saveSession(session, state, nowMs);
+        if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
         await logMove(
           session.id,
           seq,
@@ -1464,7 +1563,7 @@ export function createGameService(db, deps = {}) {
           at: nowMs,
         };
 
-        await saveSession(session, state, nowMs);
+        if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
         await logMove(
           session.id,
           seq,
@@ -1522,8 +1621,8 @@ export function createGameService(db, deps = {}) {
         const streakBefore = session.streak;
 
         session.draw_count += 1;
-        // Every card draw resets the 1-item-per-draw flag
-        state.itemUsedThisDraw = false;
+        // NOTE (Q-10): the 1-item-per-draw flag is reset only when a REAL normal card is drawn
+        // (below, after the joker check). A joker is not a card, so it must not reset the flag.
 
         // Every card draw in MAIN awards +1 ticket (including PUSH & JOKER)
         const ticketsDelta = session.mode === 'MAIN' ? GAME_CONFIG.ticketsPerDraw : 0;
@@ -1587,7 +1686,7 @@ export function createGameService(db, deps = {}) {
           };
           session.last_seq = seq;
 
-          await saveSession(session, state, nowMs);
+          if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
           await logMove(
             session.id,
             seq,
@@ -1626,6 +1725,9 @@ export function createGameService(db, deps = {}) {
             },
           };
         }
+
+        // Real normal card draw: reset the 1-item-per-draw flag here (not on jokers).
+        state.itemUsedThisDraw = false;
 
         // Normal card draw: increment normalDrawCount (Old Phone sequence index!)
         const nextNormalDraw = (state.normalDrawCount || 0) + 1;
@@ -1806,7 +1908,7 @@ export function createGameService(db, deps = {}) {
         };
         session.last_seq = seq;
 
-        await saveSession(session, state, nowMs);
+        if (!(await saveSession(session, state, nowMs))) return conflictResponse(session.id, seq, nowMs);
         await logMove(
           session.id,
           seq,

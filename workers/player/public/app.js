@@ -278,8 +278,12 @@ function updateEntryPreview() {
   $('entry-preview-text').textContent = `${sid}_${name}`;
 }
 
-function showEntryError(msg) {
+function showEntryError(msg, focusFieldId = null) {
   const el = $('entry-error');
+  document.querySelectorAll('#entry-form .field-input.field-invalid').forEach((f) => {
+    f.classList.remove('field-invalid');
+    f.removeAttribute('aria-invalid');
+  });
   if (!msg) {
     el.classList.add('hidden');
     el.textContent = '';
@@ -287,7 +291,18 @@ function showEntryError(msg) {
   }
   el.textContent = msg;
   el.classList.remove('hidden');
+  if (focusFieldId) {
+    const field = $(focusFieldId);
+    if (field) {
+      field.classList.add('field-invalid');
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      if (typeof field.select === 'function') field.select();
+    }
+  }
 }
+
+const ENTRY_CODE_ERRORS = new Set(['ENTRY_CODE_REQUIRED', 'INVALID_ENTRY_CODE']);
 
 async function submitEntryForm(e) {
   e.preventDefault();
@@ -301,11 +316,11 @@ async function submitEntryForm(e) {
   const entryCode = ($('input-entry-code').value || '').trim();
 
   if (!name || !/^[가-힣A-Za-z]{1,10}$/.test(name)) {
-    showEntryError('이름은 한글 또는 영문 1~10자로 입력해 주세요 (특수문자·공백·이모지 불가).');
+    showEntryError('이름은 한글 또는 영문 1~10자로 입력해 주세요 (특수문자·공백·이모지 불가).', 'input-name');
     return;
   }
   if (!entryCode) {
-    showEntryError('담당자에게 안내받은 입장 코드를 입력해 주세요.');
+    showEntryError('담당자에게 안내받은 입장 코드를 입력해 주세요.', 'input-entry-code');
     return;
   }
 
@@ -329,16 +344,16 @@ async function submitEntryForm(e) {
             body: JSON.stringify({ grade, classNo, studentNo, name, entryCode }),
           });
           if (!data.ok) {
-            showEntryError(data.message || '입장에 실패했어요.');
+            // Wrong/missing entry code: highlight + focus the code field so it can be fixed right away.
+            // MAIN_IN_PROGRESS (409): another device is already playing this student's main game —
+            // the server never hands that session over; only the original device can resume it.
+            showEntryError(
+              data.message || '입장에 실패했어요.',
+              ENTRY_CODE_ERRORS.has(data.code) ? 'input-entry-code' : null
+            );
             return;
           }
           appState.lastEntryCode = entryCode;
-          if (data.state === 'GAME' && data.session) {
-            appState.session = data.session;
-            saveLocalRef();
-            enterGameScreen(data.session, false);
-            return;
-          }
           appState.entry = data.entry;
           appState.session = null;
           saveLocalRef();
@@ -510,7 +525,22 @@ async function enterGameScreen(session, playReadyIntro = false) {
   startGameLoops();
 }
 
+// Anti-forgery clock: anchored to the SERVER time (session.serverNow) and advanced with the
+// monotonic performance.now(), so changing the phone's clock/timezone cannot fake the result screen.
+function anchorServerClock(session) {
+  if (session && Number.isFinite(session.serverNow)) {
+    appState.serverClock = { serverMs: session.serverNow, perfMs: performance.now() };
+  }
+}
+
+function serverNowMs() {
+  const c = appState.serverClock;
+  if (!c) return null;
+  return c.serverMs + (performance.now() - c.perfMs);
+}
+
 function syncLocalClockFromSession(session) {
+  anchorServerClock(session);
   if (!session?.timer) return;
   appState.localTimerRemainingMs = session.timer.remainingMs;
   appState.localFreezeMs = session.timer.freezeMs || 0;
@@ -697,8 +727,8 @@ function renderTabletop(animateCard = false) {
   // HUD
   $('hud-display-name').textContent = s.displayName;
   const modePill = $('hud-mode-pill');
-  modePill.textContent = isPractice ? `연습 ${s.practiceIndex}/${s.maxPractice}` : '본게임';
-  modePill.classList.toggle('practice', isPractice);
+  modePill.textContent = '본게임';
+  modePill.classList.toggle('hidden', isPractice);
   renderEffectsRow();
 
   // Phone hints (only sequence offset & band — never actual rank/suit)
@@ -768,10 +798,10 @@ function renderTabletop(animateCard = false) {
   highBtn.classList.toggle('dice-highlight', fx.blackDicePending > 0 && highPrev.allowed);
 
   $('low-preview').textContent = lowPrev.allowed
-    ? `+${formatNum(lowPrev.gain)} (×${Number(lowPrev.difficulty).toFixed(1)})`
+    ? `성공 시 +${formatNum(lowPrev.gain)}`
     : '선택 불가';
   $('high-preview').textContent = highPrev.allowed
-    ? `+${formatNum(highPrev.gain)} (×${Number(highPrev.difficulty).toFixed(1)})`
+    ? `성공 시 +${formatNum(highPrev.gain)}`
     : '선택 불가';
 
   if (fx.diceLockWinsNeeded > 0) {
@@ -791,7 +821,9 @@ function renderTabletop(animateCard = false) {
 
   // 3-slot Item Bar (kept in layout even in practice mode with clean disabled cover)
   $('item-bar-disabled-tag').classList.toggle('hidden', !isPractice);
-  $('item-used-indicator').classList.toggle('hidden', isPractice || !s.itemUsedThisDraw);
+  const usedThisDraw = !isPractice && Boolean(s.itemUsedThisDraw);
+  $('item-used-indicator').classList.toggle('hidden', !usedThisDraw);
+  $('item-bar-title').classList.toggle('hidden', usedThisDraw);
   const slotsEl = $('item-slots');
   slotsEl.innerHTML = '';
   const inv = isPractice ? [] : s.inventory || [];
@@ -813,7 +845,7 @@ function renderTabletop(animateCard = false) {
     } else {
       btn.className = 'item-slot empty';
       btn.disabled = true;
-      btn.innerHTML = `<span class="slot-empty-txt">비어 있음</span>`;
+      btn.innerHTML = `<span class="slot-empty-txt">빈 칸</span>`;
     }
     slotsEl.appendChild(btn);
   }
@@ -850,7 +882,7 @@ async function handlePredict(choice) {
 
   appState.busy = false;
   if (!data.ok) {
-    renderTabletop();
+    handleActionError(data);
     return;
   }
 
@@ -907,6 +939,33 @@ async function handlePredict(choice) {
   }
 }
 
+function showGameToast(msg) {
+  const el = $('game-toast');
+  if (!el || !msg) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  if (appState.toastTimer) clearTimeout(appState.toastTimer);
+  appState.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+// Refused/conflicting action: adopt the authoritative session the server sent back (409 CONFLICT
+// carries a fresh copy), show why, and re-render. Returns true if the game finished meanwhile.
+function handleActionError(data) {
+  if (data?.session) {
+    appState.session = data.session;
+    syncLocalClockFromSession(data.session);
+    if (data.session.status === 'FINISHED') {
+      handleSessionFinished(data.session);
+      return true;
+    }
+    appState.inStore = Boolean(data.session.timer?.inStore);
+    $('store-overlay').classList.toggle('hidden', !appState.inStore);
+  }
+  if (data?.message) showGameToast(data.message);
+  renderTabletop();
+  return false;
+}
+
 function potWasResetOnPush(data) {
   return data.session?.lastEvent?.blackDicePenaltyLostVault > 0;
 }
@@ -925,7 +984,7 @@ async function handleCashOut() {
   appState.busy = false;
 
   if (!data.ok) {
-    renderTabletop();
+    handleActionError(data);
     return;
   }
 
@@ -966,7 +1025,7 @@ async function handleOpenStore() {
   appState.busy = false;
 
   if (!data.ok) {
-    renderTabletop();
+    handleActionError(data);
     return;
   }
 
@@ -1013,7 +1072,7 @@ function renderStoreOverlay() {
         <div class="store-item-svg">${getItemSvg(item.id)}</div>
         <div>
           <div class="store-item-name">${escapeHtml(item.name)}</div>
-          <div class="store-item-stock">남은 수량 ${item.remainingStock}/${item.maxPerGame}</div>
+          <div class="store-item-stock">남은 ${item.remainingStock}/${item.maxPerGame}</div>
         </div>
       </div>
       <div class="store-item-desc">${escapeHtml(item.summary)}</div>
@@ -1044,6 +1103,10 @@ async function handleBuyItem(itemId) {
   appState.busy = false;
 
   if (!data.ok) {
+    if (data.session) {
+      if (handleActionError({ session: data.session })) return;
+      if (appState.inStore) renderStoreOverlay();
+    }
     $('store-feedback').textContent = data.message || '구매할 수 없어요.';
     return;
   }
@@ -1104,7 +1167,7 @@ async function handleUseItem(slotIndex) {
 
   appState.busy = false;
   if (!data.ok) {
-    renderTabletop();
+    handleActionError(data);
     return;
   }
 
@@ -1245,9 +1308,15 @@ function handleSessionFinished(session) {
 
   const isMain = session.mode === 'MAIN';
   const tierName = session.gradeTier || tierNameOf(session.gradeLevel);
+  anchorServerClock(session);
+  // Practice result must look completely different from the gold MAIN result (no screenshot confusion).
+  $('screen-result').classList.toggle('practice-result', !isMain);
+  $('result-plaque').classList.toggle('practice-result', !isMain);
+  $('practice-result-banner').classList.toggle('hidden', isMain);
   $('result-mode-badge').textContent = isMain
     ? '본게임 최종 결과'
-    : `연습 결과 (${session.practiceIndex}/${session.maxPractice})`;
+    : `연습 ${session.practiceIndex}/${session.maxPractice}회차`;
+  $('result-confirm-code').textContent = isMain ? session.confirmCode || '----' : '';
   $('result-display-name').textContent = session.displayName;
   $('result-tier-name').textContent = tierName;
   $('result-grade').textContent = `${session.gradeLevel}등급 · ${tierName}`;
@@ -1262,11 +1331,17 @@ function handleSessionFinished(session) {
   stopLiveClock();
   if (isMain) {
     const updateClock = () => {
-      const d = new Date();
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      const ss = String(d.getSeconds()).padStart(2, '0');
-      const ds = Math.floor(d.getMilliseconds() / 100);
+      // Server-anchored KST time (UTC+9), independent of the phone's clock and timezone settings.
+      const ms = serverNowMs();
+      if (ms === null) {
+        $('live-clock').textContent = '--:--:--.-';
+        return;
+      }
+      const d = new Date(ms + 9 * 60 * 60 * 1000);
+      const hh = String(d.getUTCHours()).padStart(2, '0');
+      const mm = String(d.getUTCMinutes()).padStart(2, '0');
+      const ss = String(d.getUTCSeconds()).padStart(2, '0');
+      const ds = Math.floor(d.getUTCMilliseconds() / 100);
       $('live-clock').textContent = `${hh}:${mm}:${ss}.${ds}`;
     };
     updateClock();

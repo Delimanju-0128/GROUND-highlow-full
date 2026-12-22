@@ -232,3 +232,13 @@ export function generateId(prefix = '') {
     : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
   return prefix ? `${prefix}_${uuid.slice(0, 16)}` : uuid.slice(0, 20);
 }
+
+/**
+ * Short anti-forgery confirmation code shown on BOTH the guest's main result screen and the
+ * admin pending-payout row, so staff can match the live phone screen to the right payout.
+ * Derived from the session id (random hex), last 4 chars, upper-cased.
+ */
+export function confirmCodeOf(sessionId) {
+  const s = typeof sessionId === 'string' ? sessionId.replace(/[^A-Za-z0-9]/g, '') : '';
+  return s.slice(-4).toUpperCase();
+}

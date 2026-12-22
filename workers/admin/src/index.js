@@ -71,6 +71,12 @@ export function createAdminWorker(deps = {}) {
           return jsonResponse(res.body, res.status);
         }
 
+        const dismissMatch = pathname.match(/^\/api\/admin\/blocked-attempts\/(\d+)\/dismiss$/);
+        if (method === 'POST' && dismissMatch) {
+          const res = await service.dismissBlockedAttempt(dismissMatch[1]);
+          return jsonResponse(res.body, res.status);
+        }
+
         if (method === 'GET' && pathname === '/api/admin/records') {
           const res = await service.getRecords({
             q: url.searchParams.get('q') || '',

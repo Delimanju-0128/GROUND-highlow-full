@@ -196,18 +196,27 @@ async function loadOpsTab() {
     blockedEl.innerHTML = `<div class="empty-msg">차단된 재시도 기록이 없어요.</div>`;
   } else {
     blockedEl.innerHTML = '';
+    const REASON_LABELS = {
+      ALREADY_PLAYED: '본게임 재도전 시도',
+      MAIN_IN_PROGRESS: '⚠️ 본게임 진행 중인 학번으로 다른 기기 입장 시도',
+      DUPLICATE_ENTRY: '같은 학번 중복 대기 입장 (이전 대기 종료됨)',
+    };
     for (const b of blocked) {
       const row = document.createElement('div');
       row.className = 'item-row';
+      const canAllow = !b.reason || b.reason === 'ALREADY_PLAYED';
       row.innerHTML = `
         <div class="row-main">
           <div class="row-title">${escapeHtml(b.display_name)}</div>
           <div class="row-meta">학번 ${escapeHtml(b.student_id)} · ${fmtTime(b.created_at)}</div>
+          <div class="row-meta">${escapeHtml(REASON_LABELS[b.reason] || b.reason || '')}</div>
         </div>
-        <button class="btn-sm ok" type="button">1회 더 허용</button>
+        <button class="btn-sm ${canAllow ? 'ok' : ''}" type="button">${canAllow ? '1회 더 허용' : '확인'}</button>
       `;
       row.querySelector('button').addEventListener('click', async () => {
-        const res = await api(`/api/admin/blocked/${encodeURIComponent(b.student_id)}/allow`, { method: 'POST' });
+        const res = canAllow
+          ? await api(`/api/admin/blocked/${encodeURIComponent(b.student_id)}/allow`, { method: 'POST' })
+          : await api(`/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/dismiss`, { method: 'POST' });
         if (res.data.ok) loadOpsTab();
       });
       blockedEl.appendChild(row);
@@ -232,16 +241,18 @@ async function loadOpsTab() {
             ${escapeHtml(p.display_name)}
             <span class="pill pending">${escapeHtml(gLabel)}</span>
           </div>
-          <div class="row-meta">점수 ${fmtNum(p.final_score)}점 · 지급 코인 <strong>${p.coins}개</strong> · ${fmtTime(p.created_at)}</div>
+          <div class="row-meta">점수 ${fmtNum(p.final_score)}점 · 지급 코인 <strong>${fmtNum(p.coins)}개</strong> · ${fmtTime(p.created_at)}</div>
+          <div class="confirm-code-chip" title="손님 결과 화면의 확인 코드와 같은지 확인하세요">확인 코드 <strong>${escapeHtml(p.confirm_code || '-')}</strong></div>
         </div>
-        <button class="btn-sm gold" type="button">지급</button>
+        <button class="btn-pay" type="button">지급</button>
       `;
       row.querySelector('button').addEventListener('click', async () => {
         const res = await api(`/api/admin/payouts/${encodeURIComponent(p.id)}/pay`, { method: 'POST' });
         if (res.data.ok) {
           showUndoToast(p.id, p.display_name);
-          loadOpsTab();
         }
+        // Either way refresh: a 409 means another staff member already changed this payout.
+        loadOpsTab();
       });
       pendingEl.appendChild(row);
     }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GROUND 하이로우 — CODRISM</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23191213' stroke='%23e8be59' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23f2cf78'%3E♠%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
@@ -90,7 +90,7 @@
                 id="input-entry-code"
                 class="field-input code-input"
                 type="text"
-                maxlength="24"
+                maxlength="20"
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
@@ -254,8 +254,8 @@
           <!-- BOTTOM-CENTER: 3-Slot Item Bar -->
           <div id="prop-item-bar" class="prop-item-bar" aria-label="아이템 슬롯">
             <div class="item-bar-header">
-              <span>아이템 바 (1회 뽑기당 1개)</span>
-              <span id="item-used-indicator" class="item-used-indicator hidden">이번 턴 사용됨</span>
+              <span id="item-bar-title" class="item-bar-title">아이템 · 카드당 1개</span>
+              <span id="item-used-indicator" class="item-used-indicator hidden">✔ 이번 카드엔 사용함</span>
             </div>
             <div id="item-slots" class="item-slots">
               <button class="item-slot empty" data-slot="0" type="button" disabled><span class="slot-empty-txt">비어 있음</span></button>
@@ -269,7 +269,7 @@
           <div class="controls-bar">
             <button id="btn-low" class="ctrl-btn ctrl-low" type="button">
               <span class="ctrl-main">▼ LOW</span>
-              <span id="low-preview" class="ctrl-sub">+50 (×1.0)</span>
+              <span id="low-preview" class="ctrl-sub">성공 시 +50</span>
             </button>
 
             <button id="btn-cashout" class="ctrl-btn ctrl-cashout" type="button">
@@ -279,10 +279,13 @@
 
             <button id="btn-high" class="ctrl-btn ctrl-high" type="button">
               <span class="ctrl-main">▲ HIGH</span>
-              <span id="high-preview" class="ctrl-sub">+50 (×1.0)</span>
+              <span id="high-preview" class="ctrl-sub">성공 시 +50</span>
             </button>
           </div>
         </div>
+
+        <!-- Refused/conflict action toast (e.g. item limit, phone slots full) -->
+        <div id="game-toast" class="game-toast hidden" role="status" aria-live="polite"></div>
 
         <!-- READY ~1s Intro Overlay -->
         <div id="ready-overlay" class="full-overlay hidden">
@@ -333,7 +336,10 @@
           <div class="ornate-corner bl"></div>
           <div class="ornate-corner br"></div>
 
-          <div id="result-mode-badge" class="badge-gold">본게임 최종 결과</div>
+          <div id="practice-result-banner" class="practice-result-banner hidden" role="note">
+            연습 모드 결과<br /><span>(지급 대상 아님)</span>
+          </div>
+          <div id="result-mode-badge" class="badge-gold result-mode-badge">본게임 최종 결과</div>
           <div id="result-display-name" class="result-name">10506_김은주</div>
 
           <div id="result-grade-crest" class="result-grade-crest">
@@ -355,9 +361,13 @@
 
           <div id="result-main-footer" class="result-main-footer">
             <p class="result-staff-notice">담당자에게 이 화면을 보여 주세요</p>
+            <div class="result-confirm-row" aria-label="지급 확인 코드">
+              <span class="confirm-caption">확인 코드</span>
+              <strong id="result-confirm-code" class="confirm-code">----</strong>
+            </div>
             <div class="anti-screenshot-bar" aria-label="실시간 위조 방지 배지">
               <span class="live-badge"><span class="live-dot"></span>LIVE</span>
-              <span id="live-clock" class="live-clock">00:00:00.0</span>
+              <span id="live-clock" class="live-clock" title="서버 기준 시각">00:00:00.0</span>
               <div class="moving-track"><div class="moving-beacon"></div></div>
               <span class="rotating-seal" aria-hidden="true">♠</span>
             </div>

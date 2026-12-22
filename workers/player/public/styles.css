@@ -1993,3 +1993,383 @@ button:disabled {
   display: flex;
   gap: 10px;
 }
+
+/* =====================================================================
+   ROUND-2B MOBILE FIXES (390x844 / 360x740)
+   - body / key info >= 16px (small decorative badges excepted)
+   - touch targets: primary >= 56px, secondary >= 44px
+   - practice result visually separated from the gold MAIN result
+   - tabletop uses the full height (controls pinned to the bottom thumb zone)
+   ===================================================================== */
+
+/* Top bar: 44px mute button */
+.mobile-topbar {
+  min-height: 46px;
+  padding: 3px 6px 3px 12px;
+}
+.mute-btn {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+.net-pill {
+  font-size: 14px;
+}
+
+/* Entry / waiting forms */
+.btn-ghost-sm {
+  min-height: 44px;
+  font-size: 16px;
+}
+.field-label,
+.preview-caption,
+.alert-box,
+.confirm-id-pill {
+  font-size: 16px;
+}
+.field-input,
+.field-select {
+  min-height: 52px;
+}
+.field-input.field-invalid {
+  border-color: var(--crimson-bright) !important;
+  box-shadow: 0 0 0 3px rgba(224, 72, 62, 0.45);
+  animation: fieldShake 0.32s ease;
+}
+@keyframes fieldShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+.id-caption {
+  font-size: 16px;
+}
+
+/* ---------- Tabletop: fill the height, controls hug the bottom ---------- */
+.screen-tabletop.active {
+  justify-content: stretch;
+}
+.tabletop-stage {
+  flex: 1;
+  align-content: space-between;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.practice-top-bar {
+  font-size: 16px;
+  padding: 6px 11px;
+}
+.practice-warn-text {
+  font-size: 15px;
+}
+.hud-mode-pill {
+  font-size: 16px;
+  padding: 2px 12px;
+}
+.effect-pill {
+  font-size: 15px;
+  padding: 3px 9px;
+}
+.prop-label {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+.timer-rate-badge {
+  font-size: 15px;
+  top: -12px;
+}
+.practice-table-badge {
+  font-size: 16px;
+  padding: 3px 10px;
+}
+.phone-hint-strip {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.outcome-banner {
+  font-size: 17px;
+  padding: 4px 14px;
+}
+.streak-pill {
+  font-size: 16px;
+}
+.joker-warn-pill {
+  font-size: 16px;
+}
+.pot-frame-label {
+  font-size: 14px;
+}
+.store-ticket-badge {
+  font-size: 16px;
+  padding: 2px 8px;
+}
+.store-disabled-tag,
+.item-bar-disabled-tag {
+  font-size: 16px;
+}
+.item-bar-header {
+  font-size: 15px;
+  font-weight: 900;
+  min-height: 22px;
+}
+.item-used-indicator {
+  font-size: 15px;
+}
+.item-slot .slot-name {
+  font-size: 14px;
+}
+.slot-empty-txt {
+  font-size: 16px;
+  color: #8a7d70;
+}
+.ctrl-sub {
+  font-size: 16px;
+  font-weight: 900;
+}
+.cutscene-pause-note {
+  font-size: 15px;
+}
+
+/* Taller phones (390x844 etc.): bigger card & pot so the table fills the space instead of empty bands */
+@media (min-height: 800px) {
+  .playing-card {
+    width: 120px;
+    height: 172px;
+  }
+  .deck-stack {
+    width: 66px;
+    height: 100px;
+  }
+  .c-rank { font-size: 28px; }
+  .card-center-suit { font-size: 58px; }
+  .pot-zone { min-height: 190px; }
+  .pot-chips-visual { height: 110px; }
+  .ctrl-btn { min-height: 72px; }
+  .prop-store,
+  .prop-item-bar { min-height: 100px; }
+}
+
+/* Short phones (360x740 etc.): trim decorative art so the bigger text still fits without scrolling */
+@media (max-height: 760px) {
+  .mobile-frame { padding: 4px 8px 6px; gap: 4px; }
+  .tabletop-stage { gap: 5px; }
+  .safe-svg-wrap { width: 56px; height: 54px; }
+  .timer-digits { font-size: 27px; }
+  .table-wood-planks { min-height: 200px; padding: 10px 8px 8px; gap: 6px; }
+  .playing-card { width: 98px; height: 138px; }
+  .deck-stack { width: 54px; height: 82px; }
+  .pot-zone { min-height: 150px; }
+  .pot-chips-visual { height: 80px; }
+  .store-svg-wrap { width: 76px; height: 58px; }
+  .prop-store,
+  .prop-item-bar { min-height: 84px; }
+  .item-slot { min-height: 52px; }
+  .item-slot .slot-icon { width: 28px; height: 28px; }
+  .ctrl-btn { min-height: 62px; padding: 5px 4px; }
+}
+
+/* Refused-action toast */
+.game-toast {
+  position: fixed;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 400px;
+  z-index: 90;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #3b1513;
+  border: 2px solid #e0716a;
+  color: #fff2f0;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.75);
+  animation: popBannerToast 0.2s ease-out;
+}
+@keyframes popBannerToast {
+  from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* ---------- STORE: readable cards + 56px buy buttons ---------- */
+.store-slow-pill {
+  font-size: 15px;
+}
+.store-slots-info {
+  font-size: 16px;
+}
+.store-feedback {
+  font-size: 16px;
+}
+.store-card {
+  gap: 6px;
+  padding: 10px;
+}
+.store-item-name {
+  font-size: 17px;
+}
+.store-item-stock {
+  font-size: 15px;
+}
+.store-item-desc {
+  font-size: 16px;
+  line-height: 1.38;
+}
+.store-item-pen {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.btn-buy-item {
+  min-height: 56px;
+  font-size: 18px;
+  border-radius: 12px;
+}
+.store-exit-btn {
+  min-height: 56px;
+}
+
+/* ---------- RESULT ---------- */
+.result-mode-badge {
+  font-size: 16px;
+  padding: 5px 14px;
+}
+.crest-caption,
+.stat-label {
+  font-size: 16px;
+}
+.result-confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #110d0f;
+  border: 2px dashed var(--gold-mid);
+}
+.confirm-caption {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.confirm-code {
+  font-family: 'Courier New', Consolas, monospace;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: var(--gold-bright);
+}
+.live-clock {
+  font-size: 18px;
+  min-width: 108px;
+}
+.live-badge {
+  font-size: 13px;
+}
+
+/* Practice result: grey / bronze, watermarked, unmistakably NOT a payout screen */
+.practice-result-banner {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: repeating-linear-gradient(-45deg, #3a3633 0 12px, #2c2927 12px 24px);
+  border: 2.5px solid #a88a6a;
+  color: #f1e7dc;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+.practice-result-banner span {
+  font-size: 18px;
+  color: #ffcf9e;
+}
+.result-plaque.practice-result {
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 36px),
+    linear-gradient(180deg, #2f2d2c 0%, #1b1a1a 100%);
+  border-color: #7d6a58;
+  box-shadow: inset 0 0 0 1.5px rgba(200, 180, 160, 0.25), inset 0 2px 16px rgba(0, 0, 0, 0.65), var(--shadow-heavy);
+  filter: saturate(0.55);
+}
+.result-plaque.practice-result::after {
+  content: '연습';
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%) rotate(-28deg);
+  font-size: 120px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 0;
+}
+.result-plaque.practice-result > * {
+  position: relative;
+  z-index: 1;
+}
+.result-plaque.practice-result > .ornate-corner {
+  position: absolute;
+  border-color: #9d8b78;
+}
+.result-plaque.practice-result .badge-gold {
+  background: #4a4440;
+  border-color: #a39282;
+  color: #efe6dc;
+}
+.result-plaque.practice-result .result-grade-crest {
+  background: linear-gradient(180deg, #3d3936 0%, #22201f 100%);
+  border-color: #a07c55;
+}
+.result-plaque.practice-result .result-tier-name {
+  color: #c8b8a6;
+  text-shadow: 0 3px 0 #1c1a19;
+}
+.result-plaque.practice-result .result-grade-sub {
+  color: #d9cbbb;
+}
+.result-plaque.practice-result .result-stat-box {
+  border-color: #6c5e52;
+}
+.result-plaque.practice-result .stat-value {
+  color: #d8cabb;
+}
+.result-plaque.practice-result .ornate-corner,
+.result-plaque.practice-result .btn-gold-3d {
+  filter: grayscale(0.6);
+}
+
+/* Round-2B: remaining labels to 16px */
+.prop-label,
+.item-bar-header,
+.item-used-indicator,
+.store-item-stock,
+.store-slow-pill,
+.timer-rate-badge {
+  font-size: 16px;
+}
+
+/* Round-2B: store cards stay tidy at 360px (no mid-word Korean breaks) */
+.store-card,
+.store-item-name,
+.store-item-desc,
+.store-item-pen {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.store-card-top {
+  align-items: flex-start;
+}
+@media (max-width: 380px) {
+  .store-item-svg { width: 30px; height: 30px; }
+  .store-card { padding: 9px 8px; }
+  .store-interior { padding: 12px 10px; }
+}
+.result-plaque.practice-result::after {
+  color: rgba(255, 255, 255, 0.1);
+}

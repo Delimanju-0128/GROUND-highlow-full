@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GROUND 하이로우 — 모바일 프로토타입 (CODRISM)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23191213' stroke='%23e8be59' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23f2cf78'%3E♠%3C/text%3E%3C/svg%3E" />
   <style>
@@ -1083,6 +1083,404 @@
       cursor: pointer;
       width: 100%;
     }
+    /* =====================================================================
+       ROUND-2B MOBILE FIXES (390x844 / 360x740)
+       - body / key info >= 16px (small decorative badges excepted)
+       - touch targets: primary >= 56px, secondary >= 44px
+       - practice result visually separated from the gold MAIN result
+       - tabletop uses the full height (controls pinned to the bottom thumb zone)
+       ===================================================================== */
+
+    /* Top bar: 44px mute button */
+    .mobile-topbar {
+      min-height: 46px;
+      padding: 3px 6px 3px 12px;
+    }
+    .mute-btn {
+      width: 44px;
+      height: 44px;
+      font-size: 18px;
+    }
+    .net-pill {
+      font-size: 14px;
+    }
+
+    /* Entry / waiting forms */
+    .btn-ghost-sm {
+      min-height: 44px;
+      font-size: 16px;
+    }
+    .field-label,
+    .preview-caption,
+    .alert-box,
+    .confirm-id-pill {
+      font-size: 16px;
+    }
+    .field-input,
+    .field-select {
+      min-height: 52px;
+    }
+    .field-input.field-invalid {
+      border-color: var(--crimson-bright) !important;
+      box-shadow: 0 0 0 3px rgba(224, 72, 62, 0.45);
+      animation: fieldShake 0.32s ease;
+    }
+    @keyframes fieldShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .id-caption {
+      font-size: 16px;
+    }
+
+    /* ---------- Tabletop: fill the height, controls hug the bottom ---------- */
+    .screen-tabletop.active {
+      justify-content: stretch;
+    }
+    .tabletop-stage {
+      flex: 1;
+      align-content: space-between;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .practice-top-bar {
+      font-size: 16px;
+      padding: 6px 11px;
+    }
+    .practice-warn-text {
+      font-size: 15px;
+    }
+    .hud-mode-pill {
+      font-size: 16px;
+      padding: 2px 12px;
+    }
+    .effect-pill {
+      font-size: 15px;
+      padding: 3px 9px;
+    }
+    .prop-label {
+      font-size: 15px;
+      letter-spacing: 0.02em;
+    }
+    .timer-rate-badge {
+      font-size: 15px;
+      top: -12px;
+    }
+    .practice-table-badge {
+      font-size: 16px;
+      padding: 3px 10px;
+    }
+    .phone-hint-strip {
+      font-size: 16px;
+      line-height: 1.35;
+    }
+    .outcome-banner {
+      font-size: 17px;
+      padding: 4px 14px;
+    }
+    .streak-pill {
+      font-size: 16px;
+    }
+    .joker-warn-pill {
+      font-size: 16px;
+    }
+    .pot-frame-label {
+      font-size: 14px;
+    }
+    .store-ticket-badge {
+      font-size: 16px;
+      padding: 2px 8px;
+    }
+    .store-disabled-tag,
+    .item-bar-disabled-tag {
+      font-size: 16px;
+    }
+    .item-bar-header {
+      font-size: 15px;
+      font-weight: 900;
+      min-height: 22px;
+    }
+    .item-used-indicator {
+      font-size: 15px;
+    }
+    .item-slot .slot-name {
+      font-size: 14px;
+    }
+    .slot-empty-txt {
+      font-size: 16px;
+      color: #8a7d70;
+    }
+    .ctrl-sub {
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .cutscene-pause-note {
+      font-size: 15px;
+    }
+
+    /* Taller phones (390x844 etc.): bigger card & pot so the table fills the space instead of empty bands */
+    @media (min-height: 800px) {
+      .playing-card {
+        width: 120px;
+        height: 172px;
+      }
+      .deck-stack {
+        width: 66px;
+        height: 100px;
+      }
+      .c-rank { font-size: 28px; }
+      .card-center-suit { font-size: 58px; }
+      .pot-zone { min-height: 190px; }
+      .pot-chips-visual { height: 110px; }
+      .ctrl-btn { min-height: 72px; }
+      .prop-store,
+      .prop-item-bar { min-height: 100px; }
+    }
+
+    /* Short phones (360x740 etc.): trim decorative art so the bigger text still fits without scrolling */
+    @media (max-height: 760px) {
+      .mobile-frame { padding: 4px 8px 6px; gap: 4px; }
+      .tabletop-stage { gap: 5px; }
+      .safe-svg-wrap { width: 56px; height: 54px; }
+      .timer-digits { font-size: 27px; }
+      .table-wood-planks { min-height: 200px; padding: 10px 8px 8px; gap: 6px; }
+      .playing-card { width: 98px; height: 138px; }
+      .deck-stack { width: 54px; height: 82px; }
+      .pot-zone { min-height: 150px; }
+      .pot-chips-visual { height: 80px; }
+      .store-svg-wrap { width: 76px; height: 58px; }
+      .prop-store,
+      .prop-item-bar { min-height: 84px; }
+      .item-slot { min-height: 52px; }
+      .item-slot .slot-icon { width: 28px; height: 28px; }
+      .ctrl-btn { min-height: 62px; padding: 5px 4px; }
+    }
+
+    /* Refused-action toast */
+    .game-toast {
+      position: fixed;
+      left: 50%;
+      top: 64px;
+      transform: translateX(-50%);
+      width: calc(100% - 32px);
+      max-width: 400px;
+      z-index: 90;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #3b1513;
+      border: 2px solid #e0716a;
+      color: #fff2f0;
+      font-size: 16px;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.75);
+      animation: popBannerToast 0.2s ease-out;
+    }
+    @keyframes popBannerToast {
+      from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* ---------- STORE: readable cards + 56px buy buttons ---------- */
+    .store-slow-pill {
+      font-size: 15px;
+    }
+    .store-slots-info {
+      font-size: 16px;
+    }
+    .store-feedback {
+      font-size: 16px;
+    }
+    .store-card {
+      gap: 6px;
+      padding: 10px;
+    }
+    .store-item-name {
+      font-size: 17px;
+    }
+    .store-item-stock {
+      font-size: 15px;
+    }
+    .store-item-desc {
+      font-size: 16px;
+      line-height: 1.38;
+    }
+    .store-item-pen {
+      font-size: 16px;
+      line-height: 1.35;
+    }
+    .btn-buy-item {
+      min-height: 56px;
+      font-size: 18px;
+      border-radius: 12px;
+    }
+    .store-exit-btn {
+      min-height: 56px;
+    }
+
+    /* ---------- RESULT ---------- */
+    .result-mode-badge {
+      font-size: 16px;
+      padding: 5px 14px;
+    }
+    .crest-caption,
+    .stat-label {
+      font-size: 16px;
+    }
+    .result-confirm-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 0 10px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: #110d0f;
+      border: 2px dashed var(--gold-mid);
+    }
+    .confirm-caption {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+    .confirm-code {
+      font-family: 'Courier New', Consolas, monospace;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: var(--gold-bright);
+    }
+    .live-clock {
+      font-size: 18px;
+      min-width: 108px;
+    }
+    .live-badge {
+      font-size: 13px;
+    }
+
+    /* Practice result: grey / bronze, watermarked, unmistakably NOT a payout screen */
+    .practice-result-banner {
+      margin: 4px 0 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: repeating-linear-gradient(-45deg, #3a3633 0 12px, #2c2927 12px 24px);
+      border: 2.5px solid #a88a6a;
+      color: #f1e7dc;
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+    }
+    .practice-result-banner span {
+      font-size: 18px;
+      color: #ffcf9e;
+    }
+    .result-plaque.practice-result {
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 36px),
+        linear-gradient(180deg, #2f2d2c 0%, #1b1a1a 100%);
+      border-color: #7d6a58;
+      box-shadow: inset 0 0 0 1.5px rgba(200, 180, 160, 0.25), inset 0 2px 16px rgba(0, 0, 0, 0.65), var(--shadow-heavy);
+      filter: saturate(0.55);
+    }
+    .result-plaque.practice-result::after {
+      content: '연습';
+      position: absolute;
+      left: 50%;
+      top: 52%;
+      transform: translate(-50%, -50%) rotate(-28deg);
+      font-size: 120px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.07);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 0;
+    }
+    .result-plaque.practice-result > * {
+      position: relative;
+      z-index: 1;
+    }
+    .result-plaque.practice-result > .ornate-corner {
+      position: absolute;
+      border-color: #9d8b78;
+    }
+    .result-plaque.practice-result .badge-gold {
+      background: #4a4440;
+      border-color: #a39282;
+      color: #efe6dc;
+    }
+    .result-plaque.practice-result .result-grade-crest {
+      background: linear-gradient(180deg, #3d3936 0%, #22201f 100%);
+      border-color: #a07c55;
+    }
+    .result-plaque.practice-result .result-tier-name {
+      color: #c8b8a6;
+      text-shadow: 0 3px 0 #1c1a19;
+    }
+    .result-plaque.practice-result .result-grade-sub {
+      color: #d9cbbb;
+    }
+    .result-plaque.practice-result .result-stat-box {
+      border-color: #6c5e52;
+    }
+    .result-plaque.practice-result .stat-value {
+      color: #d8cabb;
+    }
+    .result-plaque.practice-result .ornate-corner,
+    .result-plaque.practice-result .btn-gold-3d {
+      filter: grayscale(0.6);
+    }
+
+    /* Prototype-only controls */
+    .proto-reset-link {
+      min-height: 44px;
+      font-size: 15px;
+      margin-top: 10px;
+    }
+    .btn-proto-ticket {
+      min-height: 44px;
+      font-size: 15px;
+    }
+    .practice-result-note {
+      margin: 0 0 12px;
+      font-size: 16px;
+      color: var(--text-muted);
+    }
+
+
+    /* Round-2B: remaining labels to 16px */
+    .prop-label,
+    .item-bar-header,
+    .item-used-indicator,
+    .store-item-stock,
+    .store-slow-pill,
+    .timer-rate-badge {
+      font-size: 16px;
+    }
+
+
+    /* Round-2B: store cards stay tidy at 360px (no mid-word Korean breaks) */
+    .store-card,
+    .store-item-name,
+    .store-item-desc,
+    .store-item-pen {
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .store-card-top {
+      align-items: flex-start;
+    }
+    @media (max-width: 380px) {
+      .store-item-svg { width: 30px; height: 30px; }
+      .store-card { padding: 9px 8px; }
+      .store-interior { padding: 12px 10px; }
+    }
+    .result-plaque.practice-result::after {
+      color: rgba(255, 255, 255, 0.1);
+    }
+
   </style>
 </head>
 <body>
@@ -1153,7 +1551,7 @@
                 <label class="field-label" for="input-entry-code">입장 코드</label>
                 <span>프로토타입 기본 코드: <code>GROUND</code></span>
               </div>
-              <input id="input-entry-code" class="field-input" type="text" maxlength="24" autocomplete="off" value="GROUND" placeholder="입장 코드 입력" />
+              <input id="input-entry-code" class="field-input" type="text" maxlength="20" autocomplete="off" value="GROUND" placeholder="입장 코드 입력" />
             </div>
 
             <div class="id-preview-box">
@@ -1280,8 +1678,8 @@
 
           <div class="prop-item-bar">
             <div class="item-bar-header">
-              <span>아이템 바 (1회 뽑기당 1개)</span>
-              <span id="item-used-indicator" class="item-used-indicator hidden">이번 턴 사용됨</span>
+              <span id="item-bar-title" class="item-bar-title">아이템 · 카드당 1개</span>
+              <span id="item-used-indicator" class="item-used-indicator hidden">✔ 이번 카드엔 사용함</span>
             </div>
             <div id="item-slots" class="item-slots"></div>
             <div id="item-bar-disabled-tag" class="item-bar-disabled-tag hidden">연습 모드 · 아이템 비활성</div>
@@ -1290,7 +1688,7 @@
           <div class="controls-bar">
             <button id="btn-low" class="ctrl-btn ctrl-low" type="button">
               <span class="ctrl-main">▼ LOW</span>
-              <span id="low-preview" class="ctrl-sub">+50 (×1.0)</span>
+              <span id="low-preview" class="ctrl-sub">성공 시 +50</span>
             </button>
             <button id="btn-cashout" class="ctrl-btn ctrl-cashout" type="button">
               <span class="ctrl-main">CASH OUT</span>
@@ -1298,10 +1696,12 @@
             </button>
             <button id="btn-high" class="ctrl-btn ctrl-high" type="button">
               <span class="ctrl-main">▲ HIGH</span>
-              <span id="high-preview" class="ctrl-sub">+50 (×1.0)</span>
+              <span id="high-preview" class="ctrl-sub">성공 시 +50</span>
             </button>
           </div>
         </div>
+
+        <div id="game-toast" class="game-toast hidden" role="status" aria-live="polite"></div>
 
         <!-- STORE OVERLAY -->
         <div id="store-overlay" class="store-overlay hidden" role="dialog" aria-modal="true">
@@ -1333,10 +1733,13 @@
 
       <!-- RESULT SCREEN -->
       <section id="screen-result" class="screen" aria-label="결과 화면">
-        <div class="table-plaque">
+        <div id="result-plaque" class="table-plaque result-plaque">
           <div class="ornate-corner tl"></div><div class="ornate-corner tr"></div>
           <div class="ornate-corner bl"></div><div class="ornate-corner br"></div>
-          <div id="result-mode-badge" class="badge-gold">본게임 최종 결과</div>
+          <div id="practice-result-banner" class="practice-result-banner hidden" role="note">
+            연습 모드 결과<br /><span>(지급 대상 아님)</span>
+          </div>
+          <div id="result-mode-badge" class="badge-gold result-mode-badge">본게임 최종 결과</div>
           <div id="result-display-name" class="result-name">10506_김은주</div>
           <div class="result-grade-crest">
             <span class="crest-caption">최종 등급</span>
@@ -1356,17 +1759,21 @@
 
           <div id="result-main-footer">
             <p class="result-staff-notice">담당자에게 이 화면을 보여 주세요</p>
+            <div class="result-confirm-row" aria-label="지급 확인 코드">
+              <span class="confirm-caption">확인 코드</span>
+              <strong id="result-confirm-code" class="confirm-code">----</strong>
+            </div>
             <div class="anti-screenshot-bar">
               <span class="live-badge"><span class="live-dot"></span>LIVE</span>
               <span id="live-clock" class="live-clock">00:00:00.0</span>
               <div class="moving-track"><div class="moving-beacon"></div></div>
               <span class="rotating-seal">♠</span>
             </div>
-            <button id="btn-proto-new" class="proto-reset-link" type="button">[프로토타입] 새 참가자로 처음부터 다시 테스트</button>
+            <button id="btn-proto-new" class="proto-reset-link" type="button">[프로토타입] 학번 기록 초기화 · 새 손님으로 다시 테스트</button>
           </div>
 
           <div id="result-practice-footer" class="hidden">
-            <p style="margin:0 0 12px;color:var(--text-muted)">연습 결과는 지급 목록에 기록되지 않아요.</p>
+            <p class="practice-result-note">연습 결과는 지급 목록에 기록되지 않아요.</p>
             <button id="btn-practice-return" class="btn-primary btn-gold-3d" type="button">대기 화면으로 돌아가기</button>
           </div>
         </div>
@@ -1557,12 +1964,48 @@
         return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
       }
 
+      const CLOCK_ANCHOR = { wallMs: Date.now(), perfMs: performance.now() };
+      function randomConfirmCode() {
+        const b = new Uint8Array(2);
+        crypto.getRandomValues(b);
+        return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+      }
+      function showGameToast(msg) {
+        const el = $('game-toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showGameToast.t);
+        showGameToast.t = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
       // Closure-private phone commitments (never exposed globally!)
       let secretPhoneCommits = {};
 
+      // Per-student-id play limits survive re-entry and page reloads (mirrors the server allowances table).
+      // Only the demo reset button clears them.
+      const STUDENTS_KEY = 'ground-highlow-proto-students-v1';
+      function loadStudents() {
+        try {
+          const raw = localStorage.getItem(STUDENTS_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch {
+          return {};
+        }
+      }
+      function saveStudents() {
+        try {
+          localStorage.setItem(STUDENTS_KEY, JSON.stringify(proto.students));
+        } catch {
+          // storage unavailable (private mode / file://): in-memory map still enforces limits this session
+        }
+      }
+
       const proto = {
         selectedGrade: 1,
-        entry: null, // { displayName, practiceUsed, mainDone }
+        students: loadStudents(), // { [studentId]: { practiceUsed, mainDone } }
+        entry: null, // { studentId, displayName, record -> proto.students[studentId] }
         game: null,
         rafId: null,
         liveClockId: null,
@@ -1648,20 +2091,23 @@
         const name = ($('input-name').value || '').trim();
         const code = ($('input-entry-code').value || '').trim();
 
-        if (!code) {
-          err.textContent = '담당자에게 안내받은 입장 코드를 입력해 주세요.';
+        document.querySelectorAll('#entry-form .field-input.field-invalid').forEach((f) => f.classList.remove('field-invalid'));
+        const fail = (msg, fieldId) => {
+          err.textContent = msg;
           err.classList.remove('hidden');
-          return;
-        }
+          const f = fieldId ? $(fieldId) : null;
+          if (f) {
+            f.classList.add('field-invalid');
+            f.focus();
+            f.select?.();
+          }
+        };
+        if (!code) return fail('담당자에게 안내받은 입장 코드를 입력해 주세요.', 'input-entry-code');
         if (code.toUpperCase() !== DEFAULT_ENTRY_CODE) {
-          err.textContent = '입장 코드가 올바르지 않아요. (프로토타입 기본 코드: GROUND)';
-          err.classList.remove('hidden');
-          return;
+          return fail('입장 코드가 올바르지 않아요. (프로토타입 기본 코드: GROUND)', 'input-entry-code');
         }
         if (!name || !/^[가-힣A-Za-z]{1,10}$/.test(name)) {
-          err.textContent = '이름은 한글 또는 영문 1~10자로 입력해 주세요 (특수문자·공백·이모지 불가).';
-          err.classList.remove('hidden');
-          return;
+          return fail('이름은 한글 또는 영문 1~10자로 입력해 주세요 (특수문자·공백·이모지 불가).', 'input-name');
         }
 
         const sid = `${g}${String(c).padStart(2, '0')}${String(n).padStart(2, '0')}`;
@@ -1676,7 +2122,28 @@
               label: '맞아요',
               primary: true,
               onClick: () => {
-                proto.entry = { studentId: sid, displayName, practiceUsed: 0, mainDone: false };
+                const record = (proto.students[sid] ||= { practiceUsed: 0, mainDone: false });
+                saveStudents();
+                if (record.mainDone) {
+                  // Same rule as the server (403 ALREADY_PLAYED): one main game per student id.
+                  proto.entry = null;
+                  $('btn-start-main').disabled = true;
+                  fail('이미 플레이했어요. 담당자에게 문의하세요');
+                  openModal('이미 플레이했어요', `<strong>${escapeHtml(displayName)}</strong> 학번은 본게임을 이미 마쳤어요.<br/>담당자에게 문의하세요.`, [
+                    {
+                      label: '[데모] 이 학번 기록 초기화',
+                      primary: false,
+                      onClick: () => {
+                        delete proto.students[sid];
+                        saveStudents();
+                        err.classList.add('hidden');
+                      },
+                    },
+                    { label: '확인', primary: true },
+                  ]);
+                  return;
+                }
+                proto.entry = { studentId: sid, displayName, record };
                 renderWaiting();
               },
             },
@@ -1686,23 +2153,29 @@
 
       function renderWaiting() {
         if (!proto.entry) return showScreen('screen-first');
-        const rem = Math.max(0, MAX_PRACTICE - proto.entry.practiceUsed);
+        const rec = proto.entry.record;
+        const rem = Math.max(0, MAX_PRACTICE - rec.practiceUsed);
         $('waiting-display-name').textContent = proto.entry.displayName;
         $('waiting-practice-count').textContent = `${rem}/${MAX_PRACTICE}`;
-        $('btn-start-practice').disabled = rem <= 0;
+        $('btn-start-practice').disabled = rem <= 0 || rec.mainDone;
+        $('btn-start-main').disabled = rec.mainDone;
         showScreen('screen-waiting');
       }
 
       function startSession(mode) {
         if (!proto.entry) return;
         let practiceIndex = null;
+        const rec = proto.entry.record;
+        if (rec.mainDone) return;
         if (mode === 'PRACTICE') {
-          if (proto.entry.practiceUsed >= MAX_PRACTICE) return;
-          proto.entry.practiceUsed += 1;
-          practiceIndex = proto.entry.practiceUsed;
+          if (rec.practiceUsed >= MAX_PRACTICE) return;
+          rec.practiceUsed += 1;
+          practiceIndex = rec.practiceUsed;
         } else {
-          proto.entry.mainDone = true;
+          rec.mainDone = true;
+          $('btn-start-main').disabled = true;
         }
+        saveStudents();
 
         const launch = () => {
           stopLoop();
@@ -1735,6 +2208,7 @@
             phoneHints: [],
             jokerProb: 0,
             jokerTriggers: 0,
+            confirmCode: mode === 'MAIN' ? randomConfirmCode() : null,
           };
           $('store-overlay').classList.add('hidden');
           $('cutscene-overlay').classList.add('hidden');
@@ -1878,7 +2352,7 @@
 
         const prevRank = g.card.rank;
         g.drawCount += 1;
-        g.itemUsedThisDraw = false;
+        // Q-10: the 1-item-per-draw flag resets only on a REAL normal card (below), never on a joker.
         if (g.mode === 'MAIN') g.tickets += 1;
 
         // 1) Check Joker Trap (MAIN only, vault >= 200; excluded from Old Phone normalDrawCount!)
@@ -1944,6 +2418,7 @@
           nextCard = drawCard();
         }
 
+        g.itemUsedThisDraw = false; // real normal card drawn
         g.card = nextCard;
         const outcome = nextCard.rank === prevRank
           ? 'PUSH'
@@ -2077,6 +2552,18 @@
         if (!id) return;
         if (id === 'black_dice' && g.blackDicePending > 0) return;
         if (id === 'gold_chip' && g.goldChipActive) return;
+        let phoneAvail = null;
+        if (id === 'old_phone') {
+          phoneAvail = [];
+          for (let off = 1; off <= 5; off++) {
+            if (!secretPhoneCommits[g.normalDrawCount + off]) phoneAvail.push(off);
+          }
+          if (phoneAvail.length === 0) {
+            // Same as server 400 PHONE_NO_SLOT: item is kept, no cutscene, no pause.
+            showGameToast('앞으로 1~5번째 카드가 모두 예언되어 있어요. 지금은 낡은 전화기를 쓸 수 없어요.');
+            return;
+          }
+        }
 
         g.inventory.splice(slotIdx, 1);
         g.itemUsedThisDraw = true;
@@ -2106,12 +2593,7 @@
           g.blackDicePending = roll;
           desc = `주사위 눈금 [${roll}]! 다음 첫 적중 시 +${roll}연승 점프!`;
         } else if (id === 'old_phone') {
-          const avail = [];
-          for (let off = 1; off <= 5; off++) {
-            if (!secretPhoneCommits[g.normalDrawCount + off]) avail.push(off);
-          }
-          let off = avail.length ? avail[randInt(0, avail.length - 1)] : 6;
-          while (secretPhoneCommits[g.normalDrawCount + off]) off++;
+          const off = phoneAvail[randInt(0, phoneAvail.length - 1)]; // never beyond 5
           const targetNormalDraw = g.normalDrawCount + off;
           const future = drawCard();
           const label = future.rank >= 9 ? '높은 구간 (9~A)' : '낮은 구간 (2~8)';
@@ -2152,7 +2634,10 @@
         const tier = GRADE_TIERS[grade];
         const isMain = g.mode === 'MAIN';
 
-        $('result-mode-badge').textContent = isMain ? '본게임 최종 결과' : `연습 결과 (${g.practiceIndex}/${MAX_PRACTICE})`;
+        $('result-plaque').classList.toggle('practice-result', !isMain);
+        $('practice-result-banner').classList.toggle('hidden', isMain);
+        $('result-mode-badge').textContent = isMain ? '본게임 최종 결과' : `연습 ${g.practiceIndex}/${MAX_PRACTICE}회차`;
+        $('result-confirm-code').textContent = isMain ? g.confirmCode : '';
         $('result-display-name').textContent = g.displayName;
         $('result-tier-name').textContent = tier;
         $('result-grade').textContent = `${grade}등급 · ${tier}`;
@@ -2166,9 +2651,11 @@
         if (proto.liveClockId) clearInterval(proto.liveClockId);
         if (isMain) {
           const tickClock = () => {
-            const d = new Date();
+            // Prototype has no server: anchored once at page load + monotonic performance.now(),
+            // so changing the phone clock after opening cannot fake it (server build uses serverNow).
+            const d = new Date(CLOCK_ANCHOR.wallMs + (performance.now() - CLOCK_ANCHOR.perfMs) + 9 * 3600 * 1000);
             $('live-clock').textContent =
-              `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}.${Math.floor(d.getMilliseconds() / 100)}`;
+              `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}.${Math.floor(d.getUTCMilliseconds() / 100)}`;
           };
           tickClock();
           proto.liveClockId = setInterval(tickClock, 100);
@@ -2231,7 +2718,7 @@
               <div class="store-item-svg">${itemSvg(id)}</div>
               <div>
                 <div class="store-item-name">${escapeHtml(it.name)}</div>
-                <div class="store-item-stock">남은 수량 ${left}/${it.max}</div>
+                <div class="store-item-stock">남은 ${left}/${it.max}</div>
               </div>
             </div>
             <div class="store-item-desc">${escapeHtml(it.desc)}</div>
@@ -2262,8 +2749,8 @@
 
         $('hud-display-name').textContent = g.displayName;
         const modePill = $('hud-mode-pill');
-        modePill.textContent = isPractice ? `연습 ${g.practiceIndex}/${MAX_PRACTICE}` : '본게임';
-        modePill.classList.toggle('practice', isPractice);
+        modePill.textContent = '본게임';
+        modePill.classList.toggle('hidden', isPractice); // practice label lives on top bar + table only
 
         const fx = [];
         if (g.blackDicePending > 0) fx.push(`<span class="effect-pill buff">🎲 주사위 ${g.blackDicePending} 대기</span>`);
@@ -2328,10 +2815,10 @@
         $('btn-high').classList.toggle('dice-highlight', g.blackDicePending > 0 && highOk);
 
         $('low-preview').textContent = lowOk
-          ? `+${calcGain(g.card.rank, 'LOW', g.streak, steps, g.goldChipActive).toLocaleString('ko-KR')} (×${difficulty(g.card.rank, 'LOW').toFixed(1)})`
+          ? `성공 시 +${calcGain(g.card.rank, 'LOW', g.streak, steps, g.goldChipActive).toLocaleString('ko-KR')}`
           : '선택 불가';
         $('high-preview').textContent = highOk
-          ? `+${calcGain(g.card.rank, 'HIGH', g.streak, steps, g.goldChipActive).toLocaleString('ko-KR')} (×${difficulty(g.card.rank, 'HIGH').toFixed(1)})`
+          ? `성공 시 +${calcGain(g.card.rank, 'HIGH', g.streak, steps, g.goldChipActive).toLocaleString('ko-KR')}`
           : '선택 불가';
         $('cashout-sub').textContent = g.diceLockWinsNeeded > 0
           ? `🔒 ${g.diceLockWinsNeeded}회 적중 필요`
@@ -2345,7 +2832,9 @@
         $('prop-store').disabled = isPractice || locked;
 
         $('item-bar-disabled-tag').classList.toggle('hidden', !isPractice);
-        $('item-used-indicator').classList.toggle('hidden', isPractice || !g.itemUsedThisDraw);
+        const usedThisDraw = !isPractice && g.itemUsedThisDraw;
+        $('item-used-indicator').classList.toggle('hidden', !usedThisDraw);
+        $('item-bar-title').classList.toggle('hidden', usedThisDraw);
         const slotsEl = $('item-slots');
         slotsEl.innerHTML = '';
         for (let i = 0; i < 3; i++) {
@@ -2360,7 +2849,7 @@
           } else {
             b.className = 'item-slot empty';
             b.disabled = true;
-            b.innerHTML = `<span class="slot-empty-txt">비어 있음</span>`;
+            b.innerHTML = `<span class="slot-empty-txt">빈 칸</span>`;
           }
           slotsEl.appendChild(b);
         }
@@ -2403,6 +2892,10 @@
       $('btn-practice-return').addEventListener('click', renderWaiting);
       $('btn-proto-new').addEventListener('click', () => {
         if (proto.liveClockId) clearInterval(proto.liveClockId);
+        // Demo-only reset: wipes every student's practice/main record (real booth uses the server).
+        proto.students = {};
+        saveStudents();
+        $('btn-start-main').disabled = false;
         proto.entry = null;
         proto.game = null;
         showScreen('screen-first');

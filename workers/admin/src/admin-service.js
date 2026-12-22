@@ -1,6 +1,7 @@
 import { ADMIN_AUTH_CONFIG, GAME_CONFIG, GRADE_BOUNDARIES } from '../../../shared/config.js';
 import {
   buildUtf8BomCsv,
+  confirmCodeOf,
   formatGradeLabel,
   getGradeTierName,
   normalizeEntryCode,
@@ -126,6 +127,7 @@ function enrichGradeFields(row) {
     ...row,
     grade_tier: getGradeTierName(gradeLevel),
     grade_label: formatGradeLabel(gradeLevel),
+    confirm_code: row.session_id ? confirmCodeOf(row.session_id) : undefined,
   };
 }
 
@@ -430,10 +432,18 @@ export function createAdminService(db, env, deps = {}) {
       if (payout.status !== 'PAID') {
         return { status: 400, body: { ok: false, message: '지급 완료 항목만 되돌릴 수 있어요.' } };
       }
-      await db
-        .prepare(`UPDATE payouts SET status = 'PENDING', paid_at = NULL, updated_at = ? WHERE id = ?`)
+      const undoRes = await db
+        .prepare(
+          `UPDATE payouts SET status = 'PENDING', paid_at = NULL, updated_at = ? WHERE id = ? AND status = 'PAID'`
+        )
         .bind(nowMs, payoutId)
         .run();
+      if ((undoRes.meta?.changes ?? 0) === 0) {
+        return {
+          status: 409,
+          body: { ok: false, code: 'STATUS_CHANGED', message: '다른 담당자가 먼저 상태를 바꿨어요. 새로고침해 주세요.' },
+        };
+      }
 
       await recordAdminLog(db, 'PAYOUT_UNDO', payoutId, { display_name: payout.display_name }, nowMs);
       const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
@@ -454,12 +464,24 @@ export function createAdminService(db, env, deps = {}) {
         return { status: 400, body: { ok: false, message: '이미 취소된 항목이에요.' } };
       }
 
-      await db
+      // Conditional on the status we just read, so two parallel cancels / cancel+undo can't both win.
+      const cancelRes = await db
         .prepare(
-          `UPDATE payouts SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = ?, updated_at = ? WHERE id = ?`
+          `UPDATE payouts SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = ?, updated_at = ?
+           WHERE id = ? AND status = ? AND status != 'CANCELLED'`
         )
-        .bind(nowMs, trimmed, nowMs, payoutId)
+        .bind(nowMs, trimmed, nowMs, payoutId, payout.status)
         .run();
+      if ((cancelRes.meta?.changes ?? 0) === 0) {
+        return {
+          status: 400,
+          body: {
+            ok: false,
+            code: 'STATUS_CHANGED',
+            message: '이미 취소되었거나 다른 담당자가 상태를 바꿨어요. 새로고침해 주세요.',
+          },
+        };
+      }
 
       await recordAdminLog(
         db,
@@ -470,6 +492,24 @@ export function createAdminService(db, env, deps = {}) {
       );
       const updated = await db.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
       return { status: 200, body: { ok: true, payout: enrichGradeFields(updated) } };
+    },
+
+    // Mark a single blocked/duplicate attempt as checked without granting an extra play.
+    async dismissBlockedAttempt(attemptId) {
+      const nowMs = now();
+      const id = Number(attemptId);
+      if (!Number.isInteger(id) || id <= 0) {
+        return { status: 400, body: { ok: false, message: '잘못된 기록 번호예요.' } };
+      }
+      const res = await db
+        .prepare(`UPDATE blocked_attempts SET resolved = 1, resolved_at = ? WHERE id = ? AND resolved = 0`)
+        .bind(nowMs, id)
+        .run();
+      if ((res.meta?.changes ?? 0) === 0) {
+        return { status: 409, body: { ok: false, message: '이미 확인된 기록이에요.' } };
+      }
+      await recordAdminLog(db, 'BLOCKED_DISMISS', String(id), {}, nowMs);
+      return { status: 200, body: { ok: true } };
     },
 
     async allowExtraPlay(studentId) {
@@ -615,8 +655,16 @@ export function createAdminService(db, env, deps = {}) {
 
       if (patch.entry_code !== undefined) {
         const code = normalizeEntryCode(patch.entry_code);
-        if (code.length < 1 || code.length > 24) {
-          return { status: 400, body: { ok: false, message: '입장용 고정 코드는 1~24자로 입력해 주세요.' } };
+        // Guests type this on a phone keyboard: ASCII letters/digits only, 2~20 chars (no spaces/emoji/symbols).
+        if (!/^[A-Za-z0-9]{2,20}$/.test(code)) {
+          return {
+            status: 400,
+            body: {
+              ok: false,
+              code: 'INVALID_ENTRY_CODE_FORMAT',
+              message: '입장 코드는 영문·숫자 2~20자로 입력해 주세요 (공백·기호·이모지 불가). 6자 이상을 권장해요.',
+            },
+          };
         }
         next.entry_code = code;
       }

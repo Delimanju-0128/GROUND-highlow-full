@@ -615,3 +615,108 @@ html, body {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+
+/* =====================================================================
+   Round-2B mobile fixes (390x844 / 360x740): touch targets & readability
+   ===================================================================== */
+html,
+body {
+  touch-action: manipulation; /* block double-tap zoom without disabling pinch-zoom */
+}
+
+/* Header title never wraps (was breaking "운/영" at 390px) */
+.header-title {
+  font-size: 18px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.header-title-brand {
+  letter-spacing: 0.04em;
+}
+.top-header > div:first-child {
+  min-width: 0;
+}
+.header-sub {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Secondary buttons: at least 44px */
+.btn-sm {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 15px;
+}
+.btn-undo {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+/* Primary staff action: big PAY button (>= 56px), the most pressed button at the booth */
+.btn-pay {
+  flex-shrink: 0;
+  min-width: 84px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #f5da97;
+  background: linear-gradient(180deg, #ecc56b, #a97822);
+  color: #1b1306;
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.btn-pay:active {
+  transform: translateY(2px);
+}
+
+/* Confirmation code chip: staff compares with the guest's live result screen */
+.confirm-code-chip {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #110e10;
+  border: 1.5px dashed var(--gold);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
+}
+.confirm-code-chip strong {
+  color: var(--gold);
+  font-family: 'Courier New', Consolas, monospace;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  margin-left: 4px;
+}
+
+/* Readability: key text >= 16px */
+.row-meta,
+.setting-help,
+.field-item,
+.danger-desc,
+.error-banner,
+.info-banner,
+.empty-msg,
+.readonly-table {
+  font-size: 16px;
+}
+.code-banner-label {
+  font-size: 14px;
+}
+.pill {
+  font-size: 14px;
+}
+.coin-item input {
+  min-height: 48px;
+}
+
+.header-sub { font-size: 14px; }
+.code-banner-label { font-size: 16px; }
+.count-badge { font-size: 15px; }
+.tab-btn { font-size: 15px; }
+.btn-sm { font-size: 16px; }
+.confirm-code-chip { font-size: 16px; }
+.coin-item-label { font-size: 16px; }
