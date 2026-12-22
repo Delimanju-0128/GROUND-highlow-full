@@ -95,16 +95,21 @@ function escapeHtml(str) {
 // It proves "this is the phone that entered / started the game"; the server never re-uses an entry or resumes
 // a running game for a phone without it.
 const DEVICE_TOKEN_KEY = 'ghl_device_token';
+// In-memory copy: with K6 the server refuses to start a game without the token, so a phone whose localStorage
+// is blocked (private mode / in-app browsers) must still send the token it got from /api/entry this page load.
+let memDeviceToken = null;
 function loadDeviceToken() {
   try {
     const t = localStorage.getItem(DEVICE_TOKEN_KEY);
-    return t && /^[a-f0-9]{32}$/.test(t) ? t : null;
+    if (t && /^[a-f0-9]{32}$/.test(t)) return t;
   } catch {
-    return null;
+    // storage unavailable: fall back to the in-memory token
   }
+  return memDeviceToken;
 }
 function saveDeviceToken(token) {
   if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return;
+  memDeviceToken = token;
   try {
     localStorage.setItem(DEVICE_TOKEN_KEY, token);
   } catch {

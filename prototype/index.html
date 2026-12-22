@@ -1849,6 +1849,7 @@
       'use strict';
 
       const DEFAULT_ENTRY_CODE = 'GROUND';
+      const PROTO_STAFF_CODE = 'CODRISM'; // prototype-only staff unlock code (told to staff, never shown on screen)
       const BASE_POT = 100;
       const DURATION_MS = 30_000;
       const MAX_PRACTICE = 5;
@@ -2186,7 +2187,10 @@
                   fail('이미 플레이했어요. 담당자에게 문의하세요');
                   // N-08: no reset button here — a guest must not be able to wipe their own limits.
                   // Demo reset lives only on the staff-side "새 손님" button (btn-proto-new).
+                  // Prototype records persist in localStorage (shared by every file:// page in Chrome), so a
+                  // tester who already played is otherwise stuck forever. Staff can unlock with the staff code.
                   openModal('이미 플레이했어요', `<strong>${escapeHtml(displayName)}</strong> 학번은 본게임을 이미 마쳤어요.<br/>담당자에게 문의하세요.`, [
+                    { label: '담당자 해제', primary: false, onClick: () => openStaffUnlock(sid, displayName) },
                     { label: '확인', primary: true },
                   ]);
                   return;
@@ -2197,6 +2201,36 @@
             },
           ]
         );
+      }
+
+      // Staff-only unlock for one student id (N-08: a guest without the staff code cannot wipe their own limit).
+      function openStaffUnlock(sid, displayName) {
+        openModal(
+          '담당자 해제',
+          `<div><strong>${escapeHtml(displayName)}</strong> 학번의 프로토타입 기록을 지울까요?</div>
+           <input id="staff-code-input" class="field-input" type="password" autocomplete="off" placeholder="담당자 코드" style="margin-top:12px;width:100%" />`,
+          [
+            { label: '취소', primary: false },
+            {
+              label: '해제',
+              primary: true,
+              onClick: () => {
+                const code = ($('staff-code-input')?.value || '').trim().toUpperCase();
+                if (code !== PROTO_STAFF_CODE) {
+                  openModal('담당자 코드 오류', '담당자 코드가 올바르지 않아요.', [{ label: '확인', primary: true }]);
+                  return;
+                }
+                delete proto.students[sid];
+                saveStudents();
+                $('entry-error').classList.add('hidden');
+                openModal('해제 완료', `<strong>${escapeHtml(displayName)}</strong> 기록을 지웠어요.<br/>[입력 확인]을 다시 눌러 주세요.`, [
+                  { label: '확인', primary: true },
+                ]);
+              },
+            },
+          ]
+        );
+        setTimeout(() => $('staff-code-input')?.focus(), 50);
       }
 
       function renderWaiting() {
