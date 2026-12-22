@@ -5,17 +5,24 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this._clickNoiseBuf = null;
+    this._feedbackBound = false;
   }
 
   unlock() {
     if (this.muted) return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!this.ctx) {
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+        const p = this.ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {
+      // AudioContext unavailable or blocked — fail silently without console errors
     }
   }
 
@@ -24,44 +31,199 @@ class SoundEngine {
     return this.muted;
   }
 
+  _getClickNoiseBuffer() {
+    if (!this.ctx) return null;
+    if (this._clickNoiseBuf && this._clickNoiseBuf.sampleRate === this.ctx.sampleRate) {
+      return this._clickNoiseBuf;
+    }
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.022));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      // Crisp microswitch envelope baked into noise buffer
+      const decay = 1 - i / len;
+      data[i] = (Math.random() * 2 - 1) * decay * decay;
+    }
+    this._clickNoiseBuf = buf;
+    return buf;
+  }
+
+  playClick() {
+    if (this.muted) return;
+    try {
+      this.unlock();
+      if (!this.ctx || this.ctx.state === 'closed') return;
+      const now = this.ctx.currentTime;
+
+      // 1) Crisp filtered noise burst (~18ms) for mechanical switch snap ("딸")
+      const noiseBuf = this._getClickNoiseBuffer();
+      if (noiseBuf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(2400, now);
+        filter.Q.setValueAtTime(1.8, now);
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.13, now);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+        src.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(this.ctx.destination);
+        src.start(now);
+        src.stop(now + 0.022);
+      }
+
+      // 2) Short high-frequency transient pop (~20ms) for tactile casino click body ("깍")
+      const osc = this.ctx.createOscillator();
+      const oGain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1550, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.018);
+      oGain.gain.setValueAtTime(0.095, now);
+      oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+      osc.connect(oGain);
+      oGain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.024);
+    } catch {
+      // Never throw in headless or restricted audio environments
+    }
+  }
+
+  bindButtonFeedback(root = document) {
+    if (this._feedbackBound || !root) return;
+    this._feedbackBound = true;
+
+    let lastPointerClickAt = 0;
+    const pressTimers = new WeakMap();
+
+    const findActiveButton = (target) => {
+      const btn = target && typeof target.closest === 'function' ? target.closest('button') : null;
+      if (!btn) return null;
+      if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return null;
+      try {
+        if (typeof btn.matches === 'function' && btn.matches(':disabled')) return null;
+      } catch {
+        // ignore
+      }
+      return btn;
+    };
+
+    const clearPressed = (btn) => {
+      if (!btn) return;
+      const t = pressTimers.get(btn);
+      if (t) clearTimeout(t);
+      pressTimers.delete(btn);
+      btn.classList.remove('is-pressed');
+    };
+
+    const triggerFeedback = (btn, playSound = true) => {
+      btn.classList.add('is-pressed');
+      const prevTimer = pressTimers.get(btn);
+      if (prevTimer) clearTimeout(prevTimer);
+      pressTimers.set(
+        btn,
+        setTimeout(() => {
+          btn.classList.remove('is-pressed');
+          pressTimers.delete(btn);
+        }, 120)
+      );
+
+      if (playSound) this.playClick();
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(10);
+        }
+      } catch {
+        // ignore unsupported/blocked vibration
+      }
+    };
+
+    // Safely unlock AudioContext on mobile gestures (iOS Safari / Android Chrome)
+    root.addEventListener('touchstart', () => this.unlock(), { passive: true, capture: true });
+
+    root.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        this.unlock();
+        const btn = findActiveButton(e.target);
+        if (!btn) return;
+        lastPointerClickAt = performance.now();
+        // Mute button handles its own click sound after toggling so unmuting chimes cleanly
+        triggerFeedback(btn, btn.id !== 'mute-btn');
+      },
+      { passive: true, capture: true }
+    );
+
+    const releaseHandler = (e) => {
+      const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.is-pressed') : null;
+      if (btn) clearPressed(btn);
+    };
+    root.addEventListener('pointerup', releaseHandler, { passive: true, capture: true });
+    root.addEventListener('pointercancel', releaseHandler, { passive: true, capture: true });
+
+    // Keyboard activation (Enter/Space) or synthetic .click() fallback without double-firing on touch/mouse
+    root.addEventListener(
+      'click',
+      (e) => {
+        this.unlock();
+        const btn = findActiveButton(e.target);
+        if (!btn || btn.id === 'mute-btn') return;
+        if (performance.now() - lastPointerClickAt < 180) return;
+        triggerFeedback(btn, true);
+      },
+      { capture: true }
+    );
+  }
+
   tone(freq, duration = 0.12, type = 'triangle', gainVal = 0.14, delay = 0, endFreq = null) {
     if (this.muted) return;
-    this.unlock();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (endFreq !== null) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    try {
+      this.unlock();
+      if (!this.ctx || this.ctx.state === 'closed') return;
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      // ignore audio errors
     }
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
   }
 
   noise(duration = 0.2, gainVal = 0.14, delay = 0) {
     if (this.muted) return;
-    this.unlock();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime + delay;
-    const bufferSize = Math.floor(this.ctx.sampleRate * duration);
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(gainVal, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    src.connect(gain);
-    gain.connect(this.ctx.destination);
-    src.start(now);
+    try {
+      this.unlock();
+      if (!this.ctx || this.ctx.state === 'closed') return;
+      const now = this.ctx.currentTime + delay;
+      const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      src.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(now);
+    } catch {
+      // ignore audio errors
+    }
   }
 
   playCardFlip() {

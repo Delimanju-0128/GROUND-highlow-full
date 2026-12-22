@@ -659,7 +659,145 @@ function refreshCurrentTab() {
   else if (state.activeTab === 'settings') loadSettingsTab();
 }
 
+function initAdminButtonFeedback() {
+  let ctx = null;
+  let clickNoiseBuf = null;
+  let lastPointerClickAt = 0;
+  const pressTimers = new WeakMap();
+
+  const unlock = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!ctx) ctx = new AudioCtx();
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        const p = ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {
+      // ignore audio restrictions
+    }
+  };
+
+  const playClick = () => {
+    try {
+      unlock();
+      if (!ctx || ctx.state === 'closed') return;
+      const now = ctx.currentTime;
+      if (!clickNoiseBuf || clickNoiseBuf.sampleRate !== ctx.sampleRate) {
+        const len = Math.max(1, Math.floor(ctx.sampleRate * 0.022));
+        clickNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = clickNoiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const d = 1 - i / len;
+          data[i] = (Math.random() * 2 - 1) * d * d;
+        }
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = clickNoiseBuf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2400, now);
+      filter.Q.setValueAtTime(1.8, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.11, now);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + 0.022);
+
+      const osc = ctx.createOscillator();
+      const oGain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1500, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.018);
+      oGain.gain.setValueAtTime(0.08, now);
+      oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+      osc.connect(oGain);
+      oGain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.024);
+    } catch {
+      // ignore in headless or blocked audio environments
+    }
+  };
+
+  const findActiveButton = (target) => {
+    const btn = target && typeof target.closest === 'function' ? target.closest('button') : null;
+    if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return null;
+    try {
+      if (typeof btn.matches === 'function' && btn.matches(':disabled')) return null;
+    } catch {
+      // ignore
+    }
+    return btn;
+  };
+
+  const clearPressed = (btn) => {
+    if (!btn) return;
+    const t = pressTimers.get(btn);
+    if (t) clearTimeout(t);
+    pressTimers.delete(btn);
+    btn.classList.remove('is-pressed');
+  };
+
+  const trigger = (btn) => {
+    btn.classList.add('is-pressed');
+    const prev = pressTimers.get(btn);
+    if (prev) clearTimeout(prev);
+    pressTimers.set(
+      btn,
+      setTimeout(() => {
+        btn.classList.remove('is-pressed');
+        pressTimers.delete(btn);
+      }, 120)
+    );
+    playClick();
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(10);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  document.addEventListener('touchstart', unlock, { passive: true, capture: true });
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      unlock();
+      const btn = findActiveButton(e.target);
+      if (!btn) return;
+      lastPointerClickAt = performance.now();
+      trigger(btn);
+    },
+    { passive: true, capture: true }
+  );
+  const release = (e) => {
+    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.is-pressed') : null;
+    if (btn) clearPressed(btn);
+  };
+  document.addEventListener('pointerup', release, { passive: true, capture: true });
+  document.addEventListener('pointercancel', release, { passive: true, capture: true });
+  document.addEventListener(
+    'click',
+    (e) => {
+      unlock();
+      const btn = findActiveButton(e.target);
+      if (!btn) return;
+      if (performance.now() - lastPointerClickAt < 180) return;
+      trigger(btn);
+    },
+    { capture: true }
+  );
+}
+
 function bindEvents() {
+  initAdminButtonFeedback();
   $('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const password = $('login-password').value;

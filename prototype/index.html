@@ -1535,6 +1535,89 @@
       gap: 2px 8px;
       word-break: keep-all;
     }
+
+    /* Round-7: tactile physical button click feel (transform + shadow compression only, zero layout shift) */
+    .btn-primary,
+    .btn-secondary,
+    .btn-ghost-sm,
+    .grade-btn,
+    .ctrl-btn,
+    .btn-buy-item,
+    .item-slot,
+    .prop-store,
+    .mute-btn,
+    .btn-proto-ticket,
+    .proto-reset-link {
+      transition: transform 70ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 70ms ease, filter 90ms ease;
+    }
+
+    .btn-gold-3d:active:not(:disabled),
+    .btn-gold-3d.is-pressed:not(:disabled) {
+      transform: translateY(3px) scale(0.985);
+      box-shadow: 0 2px 0 #593b0c, 0 4px 8px rgba(0, 0, 0, 0.45);
+      filter: brightness(0.96);
+    }
+
+    .btn-wood-3d:active:not(:disabled),
+    .btn-wood-3d.is-pressed:not(:disabled) {
+      transform: translateY(3px) scale(0.985);
+      box-shadow: 0 2px 0 #140b0a, 0 4px 8px rgba(0, 0, 0, 0.42);
+      filter: brightness(0.95);
+    }
+
+    .ctrl-btn:active:not(:disabled),
+    .ctrl-btn.is-pressed:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+      filter: brightness(0.95);
+    }
+
+    .ctrl-low:active:not(:disabled),
+    .ctrl-low.is-pressed:not(:disabled) {
+      box-shadow: 0 2px 0 #0d0a09, 0 4px 8px rgba(0, 0, 0, 0.48);
+    }
+
+    .ctrl-cashout:active:not(:disabled),
+    .ctrl-cashout.is-pressed:not(:disabled) {
+      box-shadow: 0 2px 0 #5b3d0d, 0 4px 8px rgba(0, 0, 0, 0.48);
+    }
+
+    .ctrl-high:active:not(:disabled),
+    .ctrl-high.is-pressed:not(:disabled) {
+      box-shadow: 0 2px 0 #420c09, 0 4px 8px rgba(0, 0, 0, 0.48);
+    }
+
+    .btn-buy-item:active:not(:disabled),
+    .btn-buy-item.is-pressed:not(:disabled),
+    .grade-btn:active:not(:disabled),
+    .grade-btn.is-pressed:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      filter: brightness(0.96);
+    }
+
+    .btn-ghost-sm:active:not(:disabled),
+    .btn-ghost-sm.is-pressed:not(:disabled),
+    .item-slot.filled:active:not(:disabled),
+    .item-slot.filled.is-pressed:not(:disabled),
+    .btn-proto-ticket:active:not(:disabled),
+    .btn-proto-ticket.is-pressed:not(:disabled),
+    .proto-reset-link:active:not(:disabled),
+    .proto-reset-link.is-pressed:not(:disabled) {
+      transform: translateY(2px) scale(0.97);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+      filter: brightness(0.95);
+    }
+
+    .prop-store:not(.store-shaking):active:not(:disabled),
+    .prop-store:not(.store-shaking).is-pressed:not(:disabled) {
+      transform: translateY(2px) scale(0.97);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .mute-btn:active:not(:disabled),
+    .mute-btn.is-pressed:not(:disabled) {
+      transform: translateY(1px) scale(0.95);
+    }
   </style>
 </head>
 <body>
@@ -1849,7 +1932,6 @@
       'use strict';
 
       const DEFAULT_ENTRY_CODE = 'GROUND';
-      const PROTO_STAFF_CODE = 'CODRISM'; // prototype-only staff unlock code (told to staff, never shown on screen)
       const BASE_POT = 100;
       const JOKER_MIN_VAULT = 400; // 4.1 / 20.2: Joker 0% below 400 (pre- and post-trigger)
       const DURATION_MS = 30_000;
@@ -1889,33 +1971,174 @@
 
       const $ = (id) => document.getElementById(id);
 
-      // Compact WebAudio SFX
+      // Compact WebAudio SFX + tactile mechanical click
       const sfx = {
         ctx: null,
         muted: false,
+        _clickNoiseBuf: null,
+        _feedbackBound: false,
         unlock() {
           if (this.muted) return;
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return;
-          if (!this.ctx) this.ctx = new Ctx();
-          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!this.ctx) this.ctx = new Ctx();
+            if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+              const p = this.ctx.resume();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            }
+          } catch {
+            // AudioContext unavailable or blocked — fail silently
+          }
+        },
+        _getClickNoiseBuffer() {
+          if (!this.ctx) return null;
+          if (this._clickNoiseBuf && this._clickNoiseBuf.sampleRate === this.ctx.sampleRate) {
+            return this._clickNoiseBuf;
+          }
+          const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.022));
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const d = 1 - i / len;
+            data[i] = (Math.random() * 2 - 1) * d * d;
+          }
+          this._clickNoiseBuf = buf;
+          return buf;
+        },
+        playClick() {
+          if (this.muted) return;
+          try {
+            this.unlock();
+            if (!this.ctx || this.ctx.state === 'closed') return;
+            const now = this.ctx.currentTime;
+
+            const noiseBuf = this._getClickNoiseBuffer();
+            if (noiseBuf) {
+              const src = this.ctx.createBufferSource();
+              src.buffer = noiseBuf;
+              const filter = this.ctx.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(2400, now);
+              filter.Q.setValueAtTime(1.8, now);
+              const nGain = this.ctx.createGain();
+              nGain.gain.setValueAtTime(0.13, now);
+              nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+              src.connect(filter);
+              filter.connect(nGain);
+              nGain.connect(this.ctx.destination);
+              src.start(now);
+              src.stop(now + 0.022);
+            }
+
+            const osc = this.ctx.createOscillator();
+            const oGain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1550, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.018);
+            oGain.gain.setValueAtTime(0.095, now);
+            oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+            osc.connect(oGain);
+            oGain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.024);
+          } catch {
+            // Never throw in headless or restricted audio environments
+          }
+        },
+        bindButtonFeedback(root = document) {
+          if (this._feedbackBound || !root) return;
+          this._feedbackBound = true;
+          let lastPointerClickAt = 0;
+          const pressTimers = new WeakMap();
+
+          const findActiveButton = (target) => {
+            const btn = target && typeof target.closest === 'function' ? target.closest('button') : null;
+            if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return null;
+            try {
+              if (typeof btn.matches === 'function' && btn.matches(':disabled')) return null;
+            } catch {}
+            return btn;
+          };
+
+          const clearPressed = (btn) => {
+            if (!btn) return;
+            const t = pressTimers.get(btn);
+            if (t) clearTimeout(t);
+            pressTimers.delete(btn);
+            btn.classList.remove('is-pressed');
+          };
+
+          const triggerFeedback = (btn, playSound = true) => {
+            btn.classList.add('is-pressed');
+            const prev = pressTimers.get(btn);
+            if (prev) clearTimeout(prev);
+            pressTimers.set(
+              btn,
+              setTimeout(() => {
+                btn.classList.remove('is-pressed');
+                pressTimers.delete(btn);
+              }, 120)
+            );
+            if (playSound) this.playClick();
+            try {
+              if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(10);
+              }
+            } catch {}
+          };
+
+          root.addEventListener('touchstart', () => this.unlock(), { passive: true, capture: true });
+          root.addEventListener(
+            'pointerdown',
+            (e) => {
+              if (e.button !== undefined && e.button !== 0) return;
+              this.unlock();
+              const btn = findActiveButton(e.target);
+              if (!btn) return;
+              lastPointerClickAt = performance.now();
+              triggerFeedback(btn, btn.id !== 'mute-btn');
+            },
+            { passive: true, capture: true }
+          );
+          const releaseHandler = (e) => {
+            const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('button.is-pressed') : null;
+            if (btn) clearPressed(btn);
+          };
+          root.addEventListener('pointerup', releaseHandler, { passive: true, capture: true });
+          root.addEventListener('pointercancel', releaseHandler, { passive: true, capture: true });
+          root.addEventListener(
+            'click',
+            (e) => {
+              this.unlock();
+              const btn = findActiveButton(e.target);
+              if (!btn || btn.id === 'mute-btn') return;
+              if (performance.now() - lastPointerClickAt < 180) return;
+              triggerFeedback(btn, true);
+            },
+            { capture: true }
+          );
         },
         tone(f, d = 0.11, t = 'triangle', v = 0.12, delay = 0) {
           if (this.muted) return;
-          this.unlock();
-          if (!this.ctx) return;
-          const now = this.ctx.currentTime + delay;
-          const o = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          o.type = t;
-          o.frequency.setValueAtTime(f, now);
-          g.gain.setValueAtTime(0.0001, now);
-          g.gain.linearRampToValueAtTime(v, now + 0.015);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + d);
-          o.connect(g);
-          g.connect(this.ctx.destination);
-          o.start(now);
-          o.stop(now + d + 0.02);
+          try {
+            this.unlock();
+            if (!this.ctx || this.ctx.state === 'closed') return;
+            const now = this.ctx.currentTime + delay;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = t;
+            o.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(v, now + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+            o.connect(g);
+            g.connect(this.ctx.destination);
+            o.start(now);
+            o.stop(now + d + 0.02);
+          } catch {
+            // ignore audio errors
+          }
         },
       };
 
@@ -2040,8 +2263,9 @@
       let secretPhoneCommits = {};
 
       // Per-student-id play limits survive re-entry and page reloads (mirrors the server allowances table).
-      // Only the demo reset button clears them.
-      const STUDENTS_KEY = 'ground-highlow-proto-students-v1';
+      // Build-versioned key avoids collisions with records left over from older prototype HTML builds.
+      // Same-build test resets use the result screen's staff-side btn-proto-new button.
+      const STUDENTS_KEY = 'ghl_proto_students_r7';
       function loadStudents() {
         try {
           const raw = localStorage.getItem(STUDENTS_KEY);
@@ -2186,12 +2410,8 @@
                   proto.entry = null;
                   $('btn-start-main').disabled = true;
                   fail('이미 플레이했어요. 담당자에게 문의하세요');
-                  // N-08: no reset button here — a guest must not be able to wipe their own limits.
-                  // Demo reset lives only on the staff-side "새 손님" button (btn-proto-new).
-                  // Prototype records persist in localStorage (shared by every file:// page in Chrome), so a
-                  // tester who already played is otherwise stuck forever. Staff can unlock with the staff code.
+                  // N-08: blocked modal shows only [확인] — no self-reset or bypass action for guests.
                   openModal('이미 플레이했어요', `<strong>${escapeHtml(displayName)}</strong> 학번은 본게임을 이미 마쳤어요.<br/>담당자에게 문의하세요.`, [
-                    { label: '담당자 해제', primary: false, onClick: () => openStaffUnlock(sid, displayName) },
                     { label: '확인', primary: true },
                   ]);
                   return;
@@ -2202,36 +2422,6 @@
             },
           ]
         );
-      }
-
-      // Staff-only unlock for one student id (N-08: a guest without the staff code cannot wipe their own limit).
-      function openStaffUnlock(sid, displayName) {
-        openModal(
-          '담당자 해제',
-          `<div><strong>${escapeHtml(displayName)}</strong> 학번의 프로토타입 기록을 지울까요?</div>
-           <input id="staff-code-input" class="field-input" type="password" autocomplete="off" placeholder="담당자 코드" style="margin-top:12px;width:100%" />`,
-          [
-            { label: '취소', primary: false },
-            {
-              label: '해제',
-              primary: true,
-              onClick: () => {
-                const code = ($('staff-code-input')?.value || '').trim().toUpperCase();
-                if (code !== PROTO_STAFF_CODE) {
-                  openModal('담당자 코드 오류', '담당자 코드가 올바르지 않아요.', [{ label: '확인', primary: true }]);
-                  return;
-                }
-                delete proto.students[sid];
-                saveStudents();
-                $('entry-error').classList.add('hidden');
-                openModal('해제 완료', `<strong>${escapeHtml(displayName)}</strong> 기록을 지웠어요.<br/>[입력 확인]을 다시 눌러 주세요.`, [
-                  { label: '확인', primary: true },
-                ]);
-              },
-            },
-          ]
-        );
-        setTimeout(() => $('staff-code-input')?.focus(), 50);
       }
 
       function renderWaiting() {
@@ -2955,10 +3145,12 @@
       $('store-svg-wrap').innerHTML = STORE_SVG;
       ['tc-tl', 'tc-tr', 'tc-bl', 'tc-br'].forEach((id) => ($(id).innerHTML = CORNER_SVG));
       setupEntryInputs();
+      sfx.bindButtonFeedback(document);
 
       $('mute-btn').addEventListener('click', () => {
         sfx.muted = !sfx.muted;
         $('mute-icon').textContent = sfx.muted ? '🔇' : '🔊';
+        if (!sfx.muted) sfx.playClick();
       });
       $('btn-proto-tickets').addEventListener('click', () => {
         if (!proto.game || proto.game.mode !== 'MAIN') return;

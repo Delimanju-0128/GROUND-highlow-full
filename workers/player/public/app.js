@@ -1437,11 +1437,12 @@ function injectStaticSvgs() {
 }
 
 function bindEvents() {
-  document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
+  sound.bindButtonFeedback(document);
 
   $('mute-btn').addEventListener('click', () => {
     const muted = sound.toggleMute();
     $('mute-icon').textContent = muted ? '🔇' : '🔊';
+    if (!muted) sound.playClick();
   });
 
   $('btn-first-start').addEventListener('click', () => {
