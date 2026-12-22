@@ -2373,3 +2373,50 @@ button:disabled {
 .result-plaque.practice-result::after {
   color: rgba(255, 255, 255, 0.1);
 }
+
+/* Round-3: mobile leftovers (no mid-word wraps, info text >= 16px, 56px slots) */
+.prop-label {
+  white-space: nowrap;
+  word-break: keep-all;
+}
+.ctrl-sub {
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+  font-size: clamp(16px, 4.4vw, 17px);
+}
+.ctrl-main {
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .ctrl-btn { padding-left: 2px; padding-right: 2px; }
+}
+.badge-gold,
+.badge-crimson,
+.pot-frame-label,
+.item-slot .slot-name {
+  font-size: 16px;
+}
+.item-slot .slot-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  word-break: keep-all;
+}
+.item-slot { min-height: 56px; }
+@media (max-height: 760px) {
+  .item-slot { min-height: 56px; }
+}
+/* Round-3: result panel sits near the top instead of floating mid-screen; bigger confirm code */
+#screen-result.active {
+  justify-content: flex-start;
+  padding-top: 6px;
+}
+.confirm-code {
+  font-size: 30px;
+}
+.practice-warn-text,
+.cutscene-pause-note,
+.effect-pill {
+  font-size: 16px;
+}

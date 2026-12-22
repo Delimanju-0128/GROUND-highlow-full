@@ -199,25 +199,38 @@ async function loadOpsTab() {
     const REASON_LABELS = {
       ALREADY_PLAYED: '본게임 재도전 시도',
       MAIN_IN_PROGRESS: '⚠️ 본게임 진행 중인 학번으로 다른 기기 입장 시도',
-      DUPLICATE_ENTRY: '같은 학번 중복 대기 입장 (이전 대기 종료됨)',
+      DUPLICATE_ENTRY: '⚠️ 대기 중인 학번을 다른 이름으로 입장 시도 (기존 대기 유지)',
     };
     for (const b of blocked) {
       const row = document.createElement('div');
       row.className = 'item-row';
       const canAllow = !b.reason || b.reason === 'ALREADY_PLAYED';
+      const canRelease = b.reason === 'DUPLICATE_ENTRY';
       row.innerHTML = `
         <div class="row-main">
           <div class="row-title">${escapeHtml(b.display_name)}</div>
           <div class="row-meta">학번 ${escapeHtml(b.student_id)} · ${fmtTime(b.created_at)}</div>
           <div class="row-meta">${escapeHtml(REASON_LABELS[b.reason] || b.reason || '')}</div>
         </div>
-        <button class="btn-sm ${canAllow ? 'ok' : ''}" type="button">${canAllow ? '1회 더 허용' : '확인'}</button>
+        <div class="row-actions">
+          ${canRelease ? '<button class="btn-sm warn" type="button" data-act="release">대기 해제</button>' : ''}
+          <button class="btn-sm ${canAllow ? 'ok' : ''}" type="button" data-act="main">${canAllow ? '1회 더 허용' : '확인'}</button>
+        </div>
       `;
-      row.querySelector('button').addEventListener('click', async () => {
-        const res = canAllow
-          ? await api(`/api/admin/blocked/${encodeURIComponent(b.student_id)}/allow`, { method: 'POST' })
-          : await api(`/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/dismiss`, { method: 'POST' });
-        if (res.data.ok) loadOpsTab();
+      row.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          // Disable every button in the row at once so a double tap can't send two requests.
+          row.querySelectorAll('button').forEach((x) => (x.disabled = true));
+          const act = btn.dataset.act;
+          const url =
+            act === 'release'
+              ? `/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/release`
+              : canAllow
+                ? `/api/admin/blocked/${encodeURIComponent(b.student_id)}/allow`
+                : `/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/dismiss`;
+          await api(url, { method: 'POST' });
+          loadOpsTab();
+        });
       });
       blockedEl.appendChild(row);
     }
@@ -246,7 +259,8 @@ async function loadOpsTab() {
         </div>
         <button class="btn-pay" type="button">지급</button>
       `;
-      row.querySelector('button').addEventListener('click', async () => {
+      row.querySelector('button').addEventListener('click', async (ev) => {
+        ev.currentTarget.disabled = true;
         const res = await api(`/api/admin/payouts/${encodeURIComponent(p.id)}/pay`, { method: 'POST' });
         if (res.data.ok) {
           showUndoToast(p.id, p.display_name);

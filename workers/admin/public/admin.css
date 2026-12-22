@@ -720,3 +720,41 @@ body {
 .btn-sm { font-size: 16px; }
 .confirm-code-chip { font-size: 16px; }
 .coin-item-label { font-size: 16px; }
+
+/* Round-3: blocked-row actions, info text >= 16px, no one-letter wraps */
+.row-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.btn-sm.warn {
+  border-color: #d98a3a;
+  background: #4a2a12;
+  color: #ffe2c2;
+}
+.btn-sm:disabled,
+.btn-pay:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.pill {
+  font-size: 15px;
+}
+.empty-msg,
+.row-meta,
+.row-title,
+.setting-help {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.header-sub {
+  font-size: 15px;
+}
+.pill,
+.header-sub,
+.count-badge,
+.tab-btn,
+.login-sub {
+  font-size: 16px;
+}

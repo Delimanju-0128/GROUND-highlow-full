@@ -184,7 +184,7 @@ test('Admin: cancel/undo are status-conditional; entry code must be 2~20 ASCII l
   const [u1, u2] = await Promise.all([h.admin.undoPayoutPaid(p.id), h.admin.undoPayoutPaid(p.id)]);
   assert.deepEqual([u1.status, u2.status].sort(), [200, 409]);
   const [c1, c2] = await Promise.all([h.admin.cancelPayout(p.id, '중복'), h.admin.cancelPayout(p.id, '중복2')]);
-  assert.deepEqual([c1.status, c2.status].sort(), [200, 400]);
+  assert.deepEqual([c1.status, c2.status].sort(), [200, 409]);
   const logs = await h.db.prepare("SELECT COUNT(*) c FROM admin_log WHERE action = 'PAYOUT_CANCEL'").first();
   assert.equal(logs.c, 1);
 

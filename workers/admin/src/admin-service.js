@@ -473,8 +473,9 @@ export function createAdminService(db, env, deps = {}) {
         .bind(nowMs, trimmed, nowMs, payoutId, payout.status)
         .run();
       if ((cancelRes.meta?.changes ?? 0) === 0) {
+        // Lost a race against another staff action: same 409 family as pay/undo (N-07).
         return {
-          status: 400,
+          status: 409,
           body: {
             ok: false,
             code: 'STATUS_CHANGED',
@@ -512,20 +513,75 @@ export function createAdminService(db, env, deps = {}) {
       return { status: 200, body: { ok: true } };
     },
 
+    // N-01 companion: a guest who really changed phones gets their held WAITING entry released by staff,
+    // then can enter again. Only WAITING entries are released (never a running practice/main game).
+    async releaseWaitingEntry(attemptId) {
+      const nowMs = now();
+      const id = Number(attemptId);
+      if (!Number.isInteger(id) || id <= 0) {
+        return { status: 400, body: { ok: false, message: '잘못된 기록 번호예요.' } };
+      }
+      const attempt = await db.prepare('SELECT * FROM blocked_attempts WHERE id = ?').bind(id).first();
+      if (!attempt || attempt.reason !== 'DUPLICATE_ENTRY') {
+        return { status: 400, body: { ok: false, message: '대기 중복 기록에서만 대기 해제를 할 수 있어요.' } };
+      }
+      const res = await db
+        .prepare(`UPDATE blocked_attempts SET resolved = 1, resolved_at = ? WHERE id = ? AND resolved = 0`)
+        .bind(nowMs, id)
+        .run();
+      if ((res.meta?.changes ?? 0) === 0) {
+        return { status: 409, body: { ok: false, message: '이미 처리된 기록이에요.' } };
+      }
+      const released = await db
+        .prepare(`UPDATE entries SET status = 'EXPIRED', updated_at = ? WHERE student_id = ? AND status = 'WAITING'`)
+        .bind(nowMs, attempt.student_id)
+        .run();
+      await recordAdminLog(
+        db,
+        'RELEASE_WAITING_ENTRY',
+        attempt.student_id,
+        { attempt_id: id, released: released.meta?.changes ?? 0 },
+        nowMs
+      );
+      return { status: 200, body: { ok: true, released: released.meta?.changes ?? 0 } };
+    },
+
     async allowExtraPlay(studentId) {
       const nowMs = now();
       if (!studentId) {
         return { status: 400, body: { ok: false, message: '학번이 필요합니다.' } };
       }
       await ensureAllowanceRow(db, studentId, nowMs);
-      await db
-        .prepare(`UPDATE allowances SET extra_plays = extra_plays + 1, updated_at = ? WHERE student_id = ?`)
+      // Grant only while every allowed main play is used up, so a double tap / parallel request
+      // can never stack two extra plays (N-02).
+      const grant = await db
+        .prepare(
+          `UPDATE allowances SET extra_plays = extra_plays + 1, updated_at = ?
+           WHERE student_id = ? AND main_plays_used >= 1 + extra_plays`
+        )
         .bind(nowMs, studentId)
         .run();
+      // Only "already played" rows are settled by granting a play. Hijack / duplicate-entry alerts
+      // (MAIN_IN_PROGRESS, DUPLICATE_ENTRY) stay open until staff press [확인] on them (N-04).
       await db
-        .prepare(`UPDATE blocked_attempts SET resolved = 1, resolved_at = ? WHERE student_id = ? AND resolved = 0`)
+        .prepare(
+          `UPDATE blocked_attempts SET resolved = 1, resolved_at = ?
+           WHERE student_id = ? AND resolved = 0 AND (reason = 'ALREADY_PLAYED' OR reason IS NULL)`
+        )
         .bind(nowMs, studentId)
         .run();
+      if ((grant.meta?.changes ?? 0) === 0) {
+        const current = await db.prepare('SELECT * FROM allowances WHERE student_id = ?').bind(studentId).first();
+        return {
+          status: 409,
+          body: {
+            ok: false,
+            code: 'ALREADY_ALLOWED',
+            message: '이미 추가 1회가 허용되어 있어요 (아직 사용 전).',
+            allowance: current,
+          },
+        };
+      }
 
       const updated = await db.prepare('SELECT * FROM allowances WHERE student_id = ?').bind(studentId).first();
       await recordAdminLog(

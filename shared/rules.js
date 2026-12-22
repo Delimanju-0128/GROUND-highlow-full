@@ -236,9 +236,13 @@ export function generateId(prefix = '') {
 /**
  * Short anti-forgery confirmation code shown on BOTH the guest's main result screen and the
  * admin pending-payout row, so staff can match the live phone screen to the right payout.
- * Derived from the session id (random hex), last 4 chars, upper-cased.
+ * Derived from the session id's random hex part (first 4 chars, fully random), upper-cased.
  */
 export function confirmCodeOf(sessionId) {
-  const s = typeof sessionId === 'string' ? sessionId.replace(/[^A-Za-z0-9]/g, '') : '';
-  return s.slice(-4).toUpperCase();
+  if (typeof sessionId !== 'string') return '';
+  // Use the FIRST 4 hex chars of the random part ("main_<16 hex>"). The old "last 4" landed on the
+  // UUID version nibble, so the code always started with "4" (only 4,096 values) — N-06.
+  const sep = sessionId.indexOf('_');
+  const random = (sep >= 0 ? sessionId.slice(sep + 1) : sessionId).replace(/[^A-Za-z0-9]/g, '');
+  return random.slice(0, 4).toUpperCase();
 }

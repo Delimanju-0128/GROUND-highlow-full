@@ -80,6 +80,9 @@ function formatNum(n) {
   return Number(n || 0).toLocaleString('ko-KR');
 }
 
+// Round-3: short names so 16px slot labels never ellipsize (full name stays in aria-label)
+const SLOT_SHORT_NAMES = { ice: '얼음', battery: '배터리', dynamite: '다이너', black_dice: '주사위', old_phone: '전화기', gold_chip: '금칩', rusty_coin: '동전', lottery: '복권' };
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -341,12 +344,21 @@ async function submitEntryForm(e) {
         onClick: async () => {
           const { data } = await api('/api/entry', {
             method: 'POST',
-            body: JSON.stringify({ grade, classNo, studentNo, name, entryCode }),
+            // currentEntryId: this phone's own still-valid entry, so re-submitting the form on the
+            // same device returns the same entry instead of being refused as ENTRY_IN_USE.
+            body: JSON.stringify({
+              grade,
+              classNo,
+              studentNo,
+              name,
+              entryCode,
+              currentEntryId: appState.entry?.id || loadLocalRef().entryId || undefined,
+            }),
           });
           if (!data.ok) {
             // Wrong/missing entry code: highlight + focus the code field so it can be fixed right away.
-            // MAIN_IN_PROGRESS (409): another device is already playing this student's main game —
-            // the server never hands that session over; only the original device can resume it.
+            // MAIN_IN_PROGRESS / ENTRY_IN_USE (409): this student id is already live on another device —
+            // the server never hands that entry/session over; staff can release it from the admin page.
             showEntryError(
               data.message || '입장에 실패했어요.',
               ENTRY_CODE_ERRORS.has(data.code) ? 'input-entry-code' : null
@@ -836,10 +848,11 @@ function renderTabletop(animateCard = false) {
     if (itemId && !isPractice) {
       const meta = catalogMap[itemId] || { name: itemId };
       btn.className = 'item-slot filled';
+      btn.setAttribute('aria-label', meta.name);
       btn.disabled = controlsLocked || s.itemUsedThisDraw;
       btn.innerHTML = `
         <span class="slot-icon">${getItemSvg(itemId)}</span>
-        <span class="slot-name">${escapeHtml(meta.name)}</span>
+        <span class="slot-name">${escapeHtml(SLOT_SHORT_NAMES[itemId] || meta.name)}</span>
       `;
       btn.addEventListener('click', () => handleUseItem(i));
     } else {

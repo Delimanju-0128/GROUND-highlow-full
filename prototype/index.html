@@ -1481,6 +1481,60 @@
       color: rgba(255, 255, 255, 0.1);
     }
 
+
+    /* Round-3: mobile leftovers (no mid-word wraps, info text >= 16px, 56px slots) */
+    .prop-label {
+      white-space: nowrap;
+      word-break: keep-all;
+    }
+    .ctrl-sub {
+      white-space: nowrap;
+      letter-spacing: -0.02em;
+      font-size: clamp(16px, 4.4vw, 17px);
+    }
+    .ctrl-main {
+      white-space: nowrap;
+    }
+    @media (max-width: 380px) {
+      .ctrl-btn { padding-left: 2px; padding-right: 2px; }
+    }
+    .badge-gold,
+    .badge-crimson,
+    .pot-frame-label,
+    .item-slot .slot-name {
+      font-size: 16px;
+    }
+    .item-slot .slot-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+      word-break: keep-all;
+    }
+    .item-slot { min-height: 56px; }
+    @media (max-height: 760px) {
+      .item-slot { min-height: 56px; }
+    }
+
+    #screen-result.active {
+      justify-content: flex-start;
+      padding-top: 6px;
+    }
+    .confirm-code {
+      font-size: 30px;
+    }
+
+    .practice-warn-text,
+    .cutscene-pause-note,
+    .effect-pill,
+    .proto-code-hint {
+      font-size: 16px;
+    }
+    .proto-code-hint {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      word-break: keep-all;
+    }
   </style>
 </head>
 <body>
@@ -1818,6 +1872,7 @@
         [6, 800, 999], [7, 1000, 1299], [8, 1300, 1599], [9, 1600, 1999], [10, 2000, Infinity],
       ];
 
+      const SLOT_SHORT_NAMES = { ice: '얼음', battery: '배터리', dynamite: '다이너', black_dice: '주사위', old_phone: '전화기', gold_chip: '금칩', rusty_coin: '동전', lottery: '복권' };
       const ITEMS = {
         ice:        { id: 'ice',        name: '얼음',               price: 10, max: 1, ms: 1400, desc: '5초 동안 타이머 완전 정지 (중첩 합산)', pen: '패널티 없음' },
         battery:    { id: 'battery',    name: '배터리',             price: 10, max: 1, ms: 1400, desc: '즉시 +10초 추가 (30초 초과 가능)', pen: '패널티 없음' },
@@ -2129,16 +2184,9 @@
                   proto.entry = null;
                   $('btn-start-main').disabled = true;
                   fail('이미 플레이했어요. 담당자에게 문의하세요');
+                  // N-08: no reset button here — a guest must not be able to wipe their own limits.
+                  // Demo reset lives only on the staff-side "새 손님" button (btn-proto-new).
                   openModal('이미 플레이했어요', `<strong>${escapeHtml(displayName)}</strong> 학번은 본게임을 이미 마쳤어요.<br/>담당자에게 문의하세요.`, [
-                    {
-                      label: '[데모] 이 학번 기록 초기화',
-                      primary: false,
-                      onClick: () => {
-                        delete proto.students[sid];
-                        saveStudents();
-                        err.classList.add('hidden');
-                      },
-                    },
                     { label: '확인', primary: true },
                   ]);
                   return;
@@ -2844,7 +2892,8 @@
           if (itemId) {
             b.className = 'item-slot filled';
             b.disabled = locked || g.itemUsedThisDraw;
-            b.innerHTML = `<span class="slot-icon">${itemSvg(itemId)}</span><span class="slot-name">${escapeHtml(ITEMS[itemId].name)}</span>`;
+            b.setAttribute('aria-label', ITEMS[itemId].name);
+            b.innerHTML = `<span class="slot-icon">${itemSvg(itemId)}</span><span class="slot-name">${escapeHtml(SLOT_SHORT_NAMES[itemId] || ITEMS[itemId].name)}</span>`;
             b.addEventListener('click', () => handleUseItem(i));
           } else {
             b.className = 'item-slot empty';

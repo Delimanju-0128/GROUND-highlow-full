@@ -392,7 +392,13 @@ export function createGameService(db, deps = {}) {
         // Practice ended: return entry to WAITING if not expired
         await db
           .prepare(
-            `UPDATE entries SET status = 'WAITING', active_session_id = NULL, updated_at = ? WHERE id = ? AND status = 'IN_PRACTICE'`
+            `UPDATE entries
+             SET status = CASE WHEN EXISTS (
+                   SELECT 1 FROM entries e2
+                   WHERE e2.student_id = entries.student_id AND e2.status = 'WAITING' AND e2.id != entries.id
+                 ) THEN 'EXPIRED' ELSE 'WAITING' END,
+                 active_session_id = NULL, updated_at = ?
+             WHERE id = ? AND status = 'IN_PRACTICE'`
           )
           .bind(nowMs, sessionRow.entry_id)
           .run();
@@ -526,6 +532,75 @@ export function createGameService(db, deps = {}) {
     };
   }
 
+  function entryPayload(entry, allowance, allowedPlays) {
+    const practiceUsed = allowance.practice_plays_used || 0;
+    return {
+      id: entry.id,
+      studentId: entry.student_id,
+      displayName: entry.display_name,
+      grade: entry.grade,
+      classNo: entry.class_no,
+      studentNo: entry.student_no,
+      name: entry.name,
+      status: entry.status,
+      expiresAt: entry.expires_at,
+      practiceUsed,
+      practiceRemaining: Math.max(0, GAME_CONFIG.maxPracticePlays - practiceUsed),
+      maxPractice: GAME_CONFIG.maxPracticePlays,
+      allowedMainPlays: allowedPlays,
+      mainPlaysUsed: allowance.main_plays_used || 0,
+    };
+  }
+
+  // The student's live entry (WAITING or IN_PRACTICE, not past its expiry), after settling stale state:
+  // time-expired WAITING rows become EXPIRED, and a timed-out practice is finalized first.
+  async function findLiveEntry(studentId, nowMs) {
+    await db
+      .prepare(`UPDATE entries SET status = 'EXPIRED', updated_at = ? WHERE student_id = ? AND status = 'WAITING' AND expires_at < ?`)
+      .bind(nowMs, studentId, nowMs)
+      .run();
+    const practicing = await db
+      .prepare(`SELECT active_session_id FROM entries WHERE student_id = ? AND status = 'IN_PRACTICE' AND active_session_id IS NOT NULL`)
+      .bind(studentId)
+      .all();
+    for (const r of practicing.results || []) {
+      await loadSessionAndAdvance(r.active_session_id, nowMs);
+    }
+    return db
+      .prepare(
+        `SELECT * FROM entries
+         WHERE student_id = ? AND (status = 'WAITING' OR status = 'IN_PRACTICE') AND expires_at >= ?
+         ORDER BY created_at DESC LIMIT 1`
+      )
+      .bind(studentId, nowMs)
+      .first();
+  }
+
+  async function reuseOrRefuseEntry(existing, { input, name, displayName, allowance, allowedPlays, nowMs }) {
+    const sameDevice = typeof input?.currentEntryId === 'string' && input.currentEntryId === existing.id;
+    if (sameDevice || existing.name === name) {
+      return {
+        status: 200,
+        body: { ok: true, state: 'WAITING', reused: true, entry: entryPayload(existing, allowance, allowedPlays) },
+      };
+    }
+    await db
+      .prepare(
+        `INSERT INTO blocked_attempts (student_id, display_name, reason, resolved, created_at)
+         VALUES (?, ?, 'DUPLICATE_ENTRY', 0, ?)`
+      )
+      .bind(existing.student_id, displayName, nowMs)
+      .run();
+    return {
+      status: 409,
+      body: {
+        ok: false,
+        code: 'ENTRY_IN_USE',
+        message: '이 학번은 이미 대기 중이에요. 본인이 맞다면 담당자에게 문의하세요',
+      },
+    };
+  }
+
   return {
     async getPublicConfig() {
       const settings = await loadSettings(db);
@@ -635,64 +710,40 @@ export function createGameService(db, deps = {}) {
         };
       }
 
-      // Expire any previous WAITING entries for this student (one waiting entry per student id).
-      // Record it so staff can spot someone re-typing another student's id.
-      const expiredPrev = await db
-        .prepare(
-          `UPDATE entries SET status = 'EXPIRED', updated_at = ? WHERE student_id = ? AND status = 'WAITING'`
-        )
-        .bind(nowMs, studentId)
-        .run();
-      if ((expiredPrev.meta?.changes ?? 0) > 0) {
-        await db
-          .prepare(
-            `INSERT INTO blocked_attempts (student_id, display_name, reason, resolved, created_at)
-             VALUES (?, ?, 'DUPLICATE_ENTRY', 0, ?)`
-          )
-          .bind(studentId, displayName, nowMs)
-          .run();
+      // One live entry per student id (N-01 / N-03).
+      // A still-valid WAITING (or IN_PRACTICE) entry is NEVER expired by someone re-typing the id:
+      //  - same device (sends its own currentEntryId) or same student id + same name -> the SAME entry back
+      //  - a different name -> 409 ENTRY_IN_USE, recorded for staff (they can release it from the admin)
+      const existing = await findLiveEntry(studentId, nowMs);
+      if (existing) {
+        return reuseOrRefuseEntry(existing, { input, name, displayName, allowance, allowedPlays, nowMs });
       }
 
       const expiryMinutes = Math.max(1, Number(settings.entry_expiry_minutes) || 30);
       const expiresAt = nowMs + expiryMinutes * 60 * 1000;
       const entryId = generateId('ent');
 
-      await db
-        .prepare(
-          `INSERT INTO entries (
-            id, student_id, grade, class_no, student_no, name, display_name,
-            status, active_session_id, created_at, expires_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, 'WAITING', NULL, ?, ?, ?)`
-        )
-        .bind(entryId, studentId, grade, classNo, studentNo, name, displayName, nowMs, expiresAt, nowMs)
-        .run();
+      try {
+        await db
+          .prepare(
+            `INSERT INTO entries (
+              id, student_id, grade, class_no, student_no, name, display_name,
+              status, active_session_id, created_at, expires_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'WAITING', NULL, ?, ?, ?)`
+          )
+          .bind(entryId, studentId, grade, classNo, studentNo, name, displayName, nowMs, expiresAt, nowMs)
+          .run();
+      } catch (err) {
+        // Lost a race against a parallel entry for the same id (partial UNIQUE index, migration 0003).
+        const winner = await findLiveEntry(studentId, nowMs);
+        if (winner) {
+          return reuseOrRefuseEntry(winner, { input, name, displayName, allowance, allowedPlays, nowMs });
+        }
+        throw err;
+      }
 
-      const practiceUsed = allowance.practice_plays_used || 0;
-      const practiceRemaining = Math.max(0, GAME_CONFIG.maxPracticePlays - practiceUsed);
-
-      return {
-        status: 200,
-        body: {
-          ok: true,
-          state: 'WAITING',
-          entry: {
-            id: entryId,
-            studentId,
-            displayName,
-            grade,
-            classNo,
-            studentNo,
-            name,
-            status: 'WAITING',
-            expiresAt,
-            practiceUsed,
-            practiceRemaining,
-            maxPractice: GAME_CONFIG.maxPracticePlays,
-            allowedMainPlays: allowedPlays,
-            mainPlaysUsed: allowance.main_plays_used || 0,
-          },
-        },
-      };
+      const row = await db.prepare('SELECT * FROM entries WHERE id = ?').bind(entryId).first();
+      return { status: 200, body: { ok: true, state: 'WAITING', entry: entryPayload(row, allowance, allowedPlays) } };
     },
 
     async resume({ entryId, sessionId }) {
@@ -1097,6 +1148,21 @@ export function createGameService(db, deps = {}) {
       }
       const reason = loaded.state.clock.zeroedByPenalty ? 'DYNAMITE_TIMEOUT' : 'TIMEOUT';
       const finalized = await finalizeSession(loaded.session, loaded.state, nowMs, reason);
+      if (finalized.conflict) {
+        // An action committed first (e.g. a grace-window PREDICT). Re-read and answer from the fresh
+        // state: timedOut is true ONLY together with a FINISHED session (N-05).
+        const fresh = await loadSessionAndAdvance(sessionId, nowMs, { checkTimeout: true, useGrace: false });
+        const finished = fresh.session.status === 'FINISHED';
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            timedOut: finished,
+            ...(finished ? {} : { notFinishedYet: true }),
+            session: serializeSessionForClient(fresh.session, fresh.state, nowMs),
+          },
+        };
+      }
       return {
         status: 200,
         body: {

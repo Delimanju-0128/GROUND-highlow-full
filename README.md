@@ -15,6 +15,7 @@ CODRISM 동아리 부스 **GROUND**용 모바일 세로 전용 탑뷰 3D 카지�
 
 - `migrations/0001_init.sql` — D1 / SQLite 스키마 (`entries`, `sessions`, `moves`, `payouts`, `allowances`, `blocked_attempts`, `admin_log`, `settings`)
 - `migrations/0002_moves_unique.sql` — `moves(session_id, seq)` UNIQUE 인덱스 (같은 요청이 두 번 와도 카드 기록 1행). 기존 중복 행은 먼저 정리됨
+- `migrations/0003_entries_one_waiting.sql` — 학번당 WAITING 입장 1개만 허용하는 부분 UNIQUE 인덱스 (동시 입장 경합 방지). 기존 중복 WAITING은 최신 1개만 남기고 EXPIRED 처리됨. 대기 중인 학번을 다른 이름으로 입장하면 409 `ENTRY_IN_USE`, 관리자 [대기 해제]로 풀 수 있음
 
 ### 동시성 규칙 (2라운드B)
 - 모든 게임 동작은 `sessions.last_seq` 기준 CAS(조건부 UPDATE)로 저장돼요. 같은 seq 재전송은 dedupe, 다른 요청이 먼저 저장되면 `409 CONFLICT`(최신 세션 포함)로 응답하고, 기록(`moves`)은 저장이 성공한 뒤에만 남겨요.

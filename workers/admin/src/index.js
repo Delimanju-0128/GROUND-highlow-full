@@ -77,6 +77,12 @@ export function createAdminWorker(deps = {}) {
           return jsonResponse(res.body, res.status);
         }
 
+        const releaseMatch = pathname.match(/^\/api\/admin\/blocked-attempts\/(\d+)\/release$/);
+        if (method === 'POST' && releaseMatch) {
+          const res = await service.releaseWaitingEntry(releaseMatch[1]);
+          return jsonResponse(res.body, res.status);
+        }
+
         if (method === 'GET' && pathname === '/api/admin/records') {
           const res = await service.getRecords({
             q: url.searchParams.get('q') || '',
