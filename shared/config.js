@@ -152,14 +152,14 @@ export const GRADE_TIERS = {
 export const GRADE_BOUNDARIES = [
   { grade: 1, tier: GRADE_TIERS[1], min: 0, max: 0, label: '0점' },
   { grade: 2, tier: GRADE_TIERS[2], min: 1, max: 199, label: '1 ~ 199점' },
-  { grade: 3, tier: GRADE_TIERS[3], min: 200, max: 399, label: '200 ~ 399점' },
-  { grade: 4, tier: GRADE_TIERS[4], min: 400, max: 599, label: '400 ~ 599점' },
-  { grade: 5, tier: GRADE_TIERS[5], min: 600, max: 799, label: '600 ~ 799점' },
-  { grade: 6, tier: GRADE_TIERS[6], min: 800, max: 999, label: '800 ~ 999점' },
-  { grade: 7, tier: GRADE_TIERS[7], min: 1000, max: 1299, label: '1,000 ~ 1,299점' },
-  { grade: 8, tier: GRADE_TIERS[8], min: 1300, max: 1599, label: '1,300 ~ 1,599점' },
-  { grade: 9, tier: GRADE_TIERS[9], min: 1600, max: 1999, label: '1,600 ~ 1,999점' },
-  { grade: 10, tier: GRADE_TIERS[10], min: 2000, max: null, label: '2,000점 이상' },
+  { grade: 3, tier: GRADE_TIERS[3], min: 200, max: 349, label: '200 ~ 349점' },
+  { grade: 4, tier: GRADE_TIERS[4], min: 350, max: 599, label: '350 ~ 599점' },
+  { grade: 5, tier: GRADE_TIERS[5], min: 600, max: 899, label: '600 ~ 899점' },
+  { grade: 6, tier: GRADE_TIERS[6], min: 900, max: 1299, label: '900 ~ 1,299점' },
+  { grade: 7, tier: GRADE_TIERS[7], min: 1300, max: 1699, label: '1,300 ~ 1,699점' },
+  { grade: 8, tier: GRADE_TIERS[8], min: 1700, max: 2199, label: '1,700 ~ 2,199점' },
+  { grade: 9, tier: GRADE_TIERS[9], min: 2200, max: 2799, label: '2,200 ~ 2,799점' },
+  { grade: 10, tier: GRADE_TIERS[10], min: 2800, max: null, label: '2,800점 이상' },
 ];
 
 export const DEFAULT_SETTINGS = {
@@ -173,15 +173,15 @@ export const DEFAULT_SETTINGS = {
   number_max: 35,
   grade_coins: {
     1: 0,
-    2: 1,
-    3: 2,
-    4: 3,
-    5: 4,
-    6: 5,
-    7: 6,
-    8: 7,
-    9: 8,
-    10: 10,
+    2: 0,
+    3: 0,
+    4: 1,
+    5: 2,
+    6: 3,
+    7: 5,
+    8: 8,
+    9: 12,
+    10: 20,
   },
 };
 

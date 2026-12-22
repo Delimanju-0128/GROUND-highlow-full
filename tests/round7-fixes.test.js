@@ -24,7 +24,7 @@ test('P6-01: prototype removes hardcoded staff code, unlock button, and openStaf
 
 test('P6-01: prototype uses build-versioned localStorage key and keeps result-screen demo reset button', () => {
   const proto = read('prototype/index.html');
-  assert.match(proto, /const STUDENTS_KEY = 'ghl_proto_students_r7';/, 'build-versioned storage key expected');
+  assert.match(proto, /const STUDENTS_KEY = 'ghl_proto_students_final';/, 'build-versioned storage key expected');
   assert.ok(!proto.includes('ground-highlow-proto-students-v1'), 'old unversioned key must be replaced');
   assert.ok(proto.includes('id="btn-proto-new"'), 'staff-side result reset button must remain');
   // Preserve fd6d413 Joker 400-point rule

@@ -128,6 +128,19 @@ test('Admin payouts (LoL tier, coin count at pay moment, double-pay block, undo,
   assert.equal(initSettings.settings.class_max, 10);
   assert.equal(initSettings.settings.number_max, 35);
   assert.equal(initSettings.gradeBoundaries[9].tier, '챌린저');
+  assert.equal(initSettings.gradeBoundaries[9].min, 2800);
+  assert.deepEqual(initSettings.settings.grade_coins, {
+    1: 0,
+    2: 0,
+    3: 0,
+    4: 1,
+    5: 2,
+    6: 3,
+    7: 5,
+    8: 8,
+    9: 12,
+    10: 20,
+  });
 
   // Create entry via Player Worker with entryCode: 'GROUND'
   const entryRes = await (
@@ -162,7 +175,7 @@ test('Admin payouts (LoL tier, coin count at pay moment, double-pay block, undo,
   const sid = mainRes.session.id;
 
   await ctx.player.fetch(new Request(`http://localhost:8787/api/sessions/${sid}/begin`, { method: 'POST' }), ctx.playerEnv);
-  await ctx.db.prepare('UPDATE sessions SET vault = 1340 WHERE id = ?').bind(sid).run(); // 1340 -> 8등급 마스터!
+  await ctx.db.prepare('UPDATE sessions SET vault = 1740 WHERE id = ?').bind(sid).run(); // 1740 -> 8등급 마스터!
   ctx.advance(31_000);
   await ctx.player.fetch(new Request(`http://localhost:8787/api/sessions/${sid}/finish`, { method: 'POST' }), ctx.playerEnv);
 
@@ -176,7 +189,7 @@ test('Admin payouts (LoL tier, coin count at pay moment, double-pay block, undo,
   assert.equal(dash.pendingPayouts[0].grade_tier, '마스터');
   assert.equal(dash.pendingPayouts[0].grade_label, '8등급 · 마스터');
 
-  // Update grade 8 coins from 7 -> 9 BEFORE clicking pay -> pay must record 9 coins!
+  // Update grade 8 coins from 8 -> 9 BEFORE clicking pay -> pay must record 9 coins!
   await ctx.admin.fetch(
     new Request('http://localhost:8788/api/admin/settings', {
       method: 'PUT',

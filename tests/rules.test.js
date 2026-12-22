@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADE_BOUNDARIES, GRADE_TIERS } from '../shared/config.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_SETTINGS, GRADE_BOUNDARIES, GRADE_TIERS } from '../shared/config.js';
 import {
   buildUtf8BomCsv,
   calculateGrade,
@@ -89,20 +92,20 @@ test('calculateGrade and LoL 10-tier names match all boundaries', () => {
     [1, 2, '브론즈'],
     [199, 2, '브론즈'],
     [200, 3, '실버'],
-    [399, 3, '실버'],
-    [400, 4, '골드'],
+    [349, 3, '실버'],
+    [350, 4, '골드'],
     [599, 4, '골드'],
     [600, 5, '플래티넘'],
-    [799, 5, '플래티넘'],
-    [800, 6, '에메랄드'],
-    [999, 6, '에메랄드'],
-    [1000, 7, '다이아몬드'],
-    [1299, 7, '다이아몬드'],
-    [1300, 8, '마스터'],
-    [1599, 8, '마스터'],
-    [1600, 9, '그랜드마스터'],
-    [1999, 9, '그랜드마스터'],
-    [2000, 10, '챌린저'],
+    [899, 5, '플래티넘'],
+    [900, 6, '에메랄드'],
+    [1299, 6, '에메랄드'],
+    [1300, 7, '다이아몬드'],
+    [1699, 7, '다이아몬드'],
+    [1700, 8, '마스터'],
+    [2199, 8, '마스터'],
+    [2200, 9, '그랜드마스터'],
+    [2799, 9, '그랜드마스터'],
+    [2800, 10, '챌린저'],
     [5500, 10, '챌린저'],
   ];
   for (const [score, expectedGrade, expectedTier] of cases) {
@@ -111,6 +114,35 @@ test('calculateGrade and LoL 10-tier names match all boundaries', () => {
     assert.equal(getGradeTierName(g), expectedTier);
     assert.equal(formatGradeLabel(g), `${expectedGrade}등급 · ${expectedTier}`);
   }
+
+  assert.deepEqual(DEFAULT_SETTINGS.grade_coins, {
+    1: 0,
+    2: 0,
+    3: 0,
+    4: 1,
+    5: 2,
+    6: 3,
+    7: 5,
+    8: 8,
+    9: 12,
+    10: 20,
+  });
+
+  // Verify prototype/index.html GRADE_BANDS stays 100% in sync with shared/config.js GRADE_BOUNDARIES
+  const protoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../prototype/index.html');
+  const protoHtml = fs.readFileSync(protoPath, 'utf8');
+  const bandMatch = protoHtml.match(/const GRADE_BANDS = \[([\s\S]*?)\];/);
+  assert.ok(bandMatch, 'prototype GRADE_BANDS definition must exist');
+  const protoBands = [...bandMatch[1].matchAll(/\[(\d+),\s*(\d+),\s*(\d+|Infinity)\]/g)].map((m) => ({
+    grade: Number(m[1]),
+    min: Number(m[2]),
+    max: m[3] === 'Infinity' ? null : Number(m[3]),
+  }));
+  assert.deepEqual(
+    protoBands,
+    GRADE_BOUNDARIES.map(({ grade, min, max }) => ({ grade, min, max })),
+    'prototype GRADE_BANDS must match shared/config.js GRADE_BOUNDARIES'
+  );
 });
 
 test('validateStudentInput enforces 1~3 / 1~10 / 1~35 ranges and Korean/English 1~10 names', () => {

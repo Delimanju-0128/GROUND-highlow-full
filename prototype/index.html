@@ -1952,8 +1952,8 @@
       };
 
       const GRADE_BANDS = [
-        [1, 0, 0], [2, 1, 199], [3, 200, 399], [4, 400, 599], [5, 600, 799],
-        [6, 800, 999], [7, 1000, 1299], [8, 1300, 1599], [9, 1600, 1999], [10, 2000, Infinity],
+        [1, 0, 0], [2, 1, 199], [3, 200, 349], [4, 350, 599], [5, 600, 899],
+        [6, 900, 1299], [7, 1300, 1699], [8, 1700, 2199], [9, 2200, 2799], [10, 2800, Infinity],
       ];
 
       const SLOT_SHORT_NAMES = { ice: '얼음', battery: '배터리', dynamite: '다이너', black_dice: '주사위', old_phone: '전화기', gold_chip: '금칩', rusty_coin: '동전', lottery: '복권' };
@@ -2265,7 +2265,7 @@
       // Per-student-id play limits survive re-entry and page reloads (mirrors the server allowances table).
       // Build-versioned key avoids collisions with records left over from older prototype HTML builds.
       // Same-build test resets use the result screen's staff-side btn-proto-new button.
-      const STUDENTS_KEY = 'ghl_proto_students_r7';
+      const STUDENTS_KEY = 'ghl_proto_students_final';
       function loadStudents() {
         try {
           const raw = localStorage.getItem(STUDENTS_KEY);
