@@ -14,6 +14,9 @@ export const GAME_CONFIG = {
   maxInventorySlots: 3,
   storeTimerRate: 0.5,
   ticketsPerDraw: 1,
+  // Section 4.2 / 20.2: every ordinary prediction failure also cuts the vault by 5%
+  // (remaining = Math.floor(vault * 0.95)). Not applied when a Black Dice / Gold Chip penalty fires that turn.
+  failVaultKeepPercent: 95,
 };
 
 // Confirmed Joker Trap parameters (Section 4.1, 19.6, 20.2 — main game only)

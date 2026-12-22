@@ -462,6 +462,7 @@ async function handleStartPractice() {
         <ul class="rules-list">
           <li>현재 카드보다 다음 카드가 높으면 <strong>▲ HIGH</strong>, 낮으면 <strong>▼ LOW</strong>! (2 최저 ~ A 최고)</li>
           <li>같은 숫자면 <strong>PUSH</strong> (판돈·연승 유지). 5연승 달성 시 <strong>JACKPOT!</strong></li>
+          <li>예측이 틀리면 판돈 100·연승 0으로 돌아가고 <strong>금고 -5%</strong> (소수점 버림).</li>
           <li><strong>CASH OUT</strong>을 누르면 판돈 수익이 왼쪽 금고(VAULT)에 안전하게 저장돼요.</li>
           <li>30초가 끝나면 판돈은 사라지고 <strong>금고에 저장된 점수만 최종 점수</strong>가 돼요.</li>
           <li><strong>연습 모드에서는 아이템·STORE·조커 함정카드가 비활성화</strong>돼요.</li>
@@ -981,8 +982,10 @@ async function handlePredict(choice) {
   } else {
     sound.playLose();
     cardEl.classList.add('lose-flash');
-    flashOutcomeBanner('LOSE', 'LOSE');
-    const totalVaultLost = (data.blackDicePenaltyLostVault || 0) + (data.goldChipPenaltyLostVault || 0);
+    // Section 4.2: ordinary failure -5% (failPenaltyLostVault) or the dice/chip penalty — never both.
+    const totalVaultLost =
+      (data.blackDicePenaltyLostVault || 0) + (data.goldChipPenaltyLostVault || 0) + (data.failPenaltyLostVault || 0);
+    flashOutcomeBanner('LOSE', totalVaultLost > 0 ? `LOSE -${formatNum(totalVaultLost)}` : 'LOSE');
     if (totalVaultLost > 0) {
       triggerVaultAnimation(`-${formatNum(totalVaultLost)}`, true);
     }

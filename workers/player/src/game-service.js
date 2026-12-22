@@ -3,6 +3,7 @@ import {
   SUITS,
   MIN_RANK,
   MAX_RANK,
+  applyFailVaultCut,
   calculateGrade,
   calculateWinGain,
   confirmCodeOf,
@@ -1970,6 +1971,7 @@ export function createGameService(db, deps = {}) {
         let goldChipUsed = false;
         let goldChipCarriedOver = false;
         let goldChipPenaltyLostVault = 0;
+        let failPenaltyLostVault = 0;
 
         if (outcome === 'WIN') {
           const hadDiceLock = state.diceLockWinsNeeded > 0;
@@ -2047,6 +2049,14 @@ export function createGameService(db, deps = {}) {
             session.vault = afterChip;
             state.goldChipActive = false;
           }
+
+          // Section 4.2: ordinary failure cuts vault by 5% — only when no item penalty fired this turn
+          // (Black Dice 60% / Gold Chip 50% replace it, never stack). Applies in PRACTICE too.
+          if (blackDicePenaltyLostVault === 0 && goldChipPenaltyLostVault === 0) {
+            const afterFail = applyFailVaultCut(session.vault);
+            failPenaltyLostVault = session.vault - afterFail;
+            session.vault = afterFail;
+          }
         }
 
         state.lastEvent = {
@@ -2066,6 +2076,7 @@ export function createGameService(db, deps = {}) {
           goldChipUsed,
           goldChipCarriedOver,
           goldChipPenaltyLostVault,
+          failPenaltyLostVault,
           at: nowMs,
         };
         session.last_seq = seq;
@@ -2100,6 +2111,7 @@ export function createGameService(db, deps = {}) {
               goldChipUsed,
               goldChipCarriedOver,
               goldChipPenaltyLostVault,
+              failPenaltyLostVault,
             },
           },
           nowMs
@@ -2118,6 +2130,8 @@ export function createGameService(db, deps = {}) {
             blackDicePenaltyLostVault,
             goldChipCarriedOver,
             goldChipPenaltyLostVault,
+            failPenaltyLostVault,
+            vaultLost: Math.max(0, vaultBefore - session.vault),
             session: serializeSessionForClient(session, state, nowMs),
           },
         };

@@ -2305,6 +2305,7 @@
             `<ul class="rules-list">
               <li>다음 카드가 높으면 <strong>▲ HIGH</strong>, 낮으면 <strong>▼ LOW</strong>! (2 최저 ~ A 최고)</li>
               <li>같은 숫자면 <strong>PUSH</strong> (판돈·연승 유지). 5연승 달성 시 <strong>JACKPOT!</strong></li>
+              <li>예측이 틀리면 판돈 100·연승 0으로 돌아가고 <strong>금고 -5%</strong> (소수점 버림).</li>
               <li><strong>CASH OUT</strong>으로 판돈 수익을 금고(VAULT)에 안전하게 저장하세요.</li>
               <li>30초 종료 시 금고 점수만 최종 점수가 돼요.</li>
               <li><strong>연습 모드에서는 아이템·STORE·조커가 비활성화</strong>돼요.</li>
@@ -2562,9 +2563,16 @@
             g.vault = afterChip;
             g.goldChipActive = false;
           }
+          // 4.2: ordinary failure also cuts the vault 5% (floor) — skipped when a dice/chip penalty fired this turn.
+          // Applies in practice mode and under Rusty Coin TAILS too.
+          if (lostTotal === 0) {
+            const afterFail = Math.floor((g.vault * 95) / 100);
+            lostTotal = g.vault - afterFail;
+            g.vault = afterFail;
+          }
           if (lostTotal > 0) triggerVaultAnim(`-${lostTotal.toLocaleString('ko-KR')}`, true);
           sfx.tone(180, 0.2, 'sawtooth');
-          flashBanner('LOSE', 'LOSE');
+          flashBanner('LOSE', lostTotal > 0 ? `LOSE -${lostTotal.toLocaleString('ko-KR')}` : 'LOSE');
         }
 
         renderTabletop(true);

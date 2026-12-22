@@ -29,6 +29,15 @@ export function round5(value) {
 }
 
 /**
+ * Ordinary prediction-failure vault cut (Section 4.2): newVault = Math.floor(vault * 0.95), never below 0.
+ * Integer math avoids float artefacts (e.g. 0.95 * 20 = 18.999...).
+ */
+export function applyFailVaultCut(vault) {
+  const v = Math.max(0, Math.floor(Number(vault) || 0));
+  return Math.max(0, Math.floor((v * GAME_CONFIG.failVaultKeepPercent) / 100));
+}
+
+/**
  * Streak multiplier M(s):
  * s=0: 1, s=1: 1.5, s=2: 2, s=3: 3, s=4: 5, s=5: 10 (JACKPOT), s>5: 10 + 5*(s-5)
  */

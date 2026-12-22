@@ -233,7 +233,10 @@ test('Black Dice: 1st prediction LOSE/PUSH expires without penalty; jump + 2-win
   const loseFirst = await h.game.handleAction(sid, 'PREDICT', { seq: 11, choice: 'HIGH' });
   assert.equal(loseFirst.body.outcome, 'LOSE');
   assert.equal(loseFirst.body.blackDiceExpiredNoPenalty, true);
-  assert.equal(loseFirst.body.session.vault, 1000); // untouched!
+  // No 60% dice penalty, but it is an ordinary failure -> Section 4.2 5% cut (1000 -> 950)
+  assert.equal(loseFirst.body.blackDicePenaltyLostVault, 0);
+  assert.equal(loseFirst.body.failPenaltyLostVault, 50);
+  assert.equal(loseFirst.body.session.vault, 950);
 
   // Dice #3: First prediction WIN (roll 6 from rank 4 HIGH -> rank 8) -> jumps to 6-streak, locks CASH OUT for 2 wins
   h.setItems([0.99]); // roll 6
@@ -247,12 +250,13 @@ test('Black Dice: 1st prediction LOSE/PUSH expires without penalty; jump + 2-win
   assert.equal(winDice.body.session.effects.diceLockWinsNeeded, 2);
   assert.equal(winDice.body.session.canCashOut, false);
 
-  // PUSH during 2-win lock -> resets pot=100 & streak=0 AND removes 60% vault (1000 -> 400)!
+  // PUSH during 2-win lock -> resets pot=100 & streak=0 AND removes 60% vault (950 -> 380), no extra 5%!
   h.setCards([rFloat(8), 0.3]);
   const failLockPush = await h.game.handleAction(sid, 'PREDICT', { seq: 15, choice: 'HIGH' });
   assert.equal(failLockPush.body.outcome, 'PUSH');
-  assert.equal(failLockPush.body.blackDicePenaltyLostVault, 600);
-  assert.equal(failLockPush.body.session.vault, 400);
+  assert.equal(failLockPush.body.blackDicePenaltyLostVault, 570);
+  assert.equal(failLockPush.body.failPenaltyLostVault, 0);
+  assert.equal(failLockPush.body.session.vault, 380);
   assert.equal(failLockPush.body.session.pot, 100); // pot reset!
   assert.equal(failLockPush.body.session.streak, 0); // streak reset!
   assert.equal(failLockPush.body.session.canCashOut, false);
