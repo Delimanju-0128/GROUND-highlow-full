@@ -1792,9 +1792,9 @@ export function createGameService(db, deps = {}) {
         session.tickets += ticketsDelta;
 
         // Check JOKER TRAP (MAIN mode only):
-        // - vault < 200 => 0% (no accumulation, no trigger)
-        // - Before 1st trigger & vault >= 200 => +2% per draw up to 20% cap
-        // - After 1st trigger => fixed 2% when vault >= 200, 0% when vault < 200
+        // - vault < 400 => 0% (no accumulation, no trigger)
+        // - Before 1st trigger & vault >= 400 => +2% per draw up to 20% cap
+        // - After 1st trigger => fixed 2% when vault >= 400, 0% when vault < 400
         let jokerTriggered = false;
         let rolledJokerProb = 0;
         if (session.mode === 'MAIN' && session.vault >= JOKER_CONFIG.minVaultToArm) {

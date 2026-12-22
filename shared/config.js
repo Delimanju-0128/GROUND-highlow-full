@@ -21,10 +21,10 @@ export const GAME_CONFIG = {
 
 // Confirmed Joker Trap parameters (Section 4.1, 19.6, 20.2 — main game only)
 export const JOKER_CONFIG = {
-  minVaultToArm: 200,        // 0% below 200 pts; armed only when vault >= 200
-  probStepPerDraw: 0.02,     // +2% per card draw while vault >= 200 (before first trigger)
+  minVaultToArm: 400,        // 0% below 400 pts; armed only when vault >= 400
+  probStepPerDraw: 0.02,     // +2% per card draw while vault >= 400 (before first trigger)
   maxProb: 0.20,             // Pre-trigger cap at 20%
-  postTriggerProb: 0.02,     // Fixed 2% after 1st trigger whenever vault >= 200 (0% if vault < 200)
+  postTriggerProb: 0.02,     // Fixed 2% after 1st trigger whenever vault >= 400 (0% if vault < 400)
   vaultWipeRatio: 0.90,      // Wipes 90% of vault: remaining = Math.floor(vault * 0.1)
   cutsceneMs: 2_400,         // Cutscene duration during which 30s timer completely pauses
 };

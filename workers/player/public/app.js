@@ -802,12 +802,12 @@ function renderTabletop(animateCard = false) {
   $('pot-chips-visual').innerHTML = renderPotChipsSvg(s.pot, Boolean(fx.goldChipActive));
   $('pot-zone').classList.toggle('gold-chip-armed', Boolean(fx.goldChipActive));
 
-  // Streak & Joker probability (Joker only arms when vault >= 200 in MAIN!)
+  // Streak & Joker probability (Joker only arms when vault >= 400 in MAIN!)
   $('streak-pill').textContent = `연승 ${s.streak} · ${multiplierText(s.streak)}${s.streak >= 5 ? ' JACKPOT' : ''}`;
   const jokerPill = $('joker-warn-pill');
   if (!isPractice) {
     jokerPill.textContent =
-      s.vault >= 200 ? `🃏 조커 ${fx.jokerProbPercent || 0}%` : '🃏 조커 0% (200점~)';
+      s.vault >= 400 ? `🃏 조커 ${fx.jokerProbPercent || 0}%` : '🃏 조커 0% (400점~)';
     jokerPill.classList.remove('hidden');
   } else {
     jokerPill.classList.add('hidden');

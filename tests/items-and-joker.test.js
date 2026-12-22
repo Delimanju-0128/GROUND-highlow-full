@@ -464,20 +464,42 @@ test('Rusty Coin: Old Phone priority, normal 90:10 without PUSH + original diffi
   h2.db.close();
 });
 
-test('Joker Trap latest rules: 0% below 200, +2% up to 20% cap, 0% if vault drops <200, 90% floor wipe keeping POT/streak/dice/chip, and fixed 2% post-trigger', async () => {
+test('Joker Trap latest rules: 0% below 400, +2% up to 20% cap, 0% if vault drops <400, 90% floor wipe keeping POT/streak/dice/chip, and fixed 2% post-trigger', async () => {
   const h = createHarness(8);
-  const sid = await h.startMainWithTickets(100, 199);
+  const sid = await h.startMainWithTickets(100, 200);
 
-  // 1) At vault = 199 (< 200): 0% chance even if jokerRng = 0.0!
-  h.setJoker([0.0]);
-  h.setCards([rFloat(10), 0.1]);
-  const below200 = await h.game.handleAction(sid, 'PREDICT', { seq: 1, choice: 'HIGH' });
-  assert.equal(below200.body.outcome, 'WIN');
-  assert.equal(below200.body.session.effects.jokerProbPercent, 0);
+  // 1) Vault 200..399 (< 400): 0% chance and no accumulation even if jokerRng = 0.0!
+  let seq = 1;
+  for (const v of [200, 250, 399]) {
+    await h.db.prepare('UPDATE sessions SET vault = ? WHERE id = ?').bind(v, sid).run();
+    h.setJoker([0.0]);
+    const cur = (await h.game.syncSession(sid)).body.session.currentCard.rank;
+    h.setCards([rFloat(cur < 14 ? 14 : 2), 0.1]);
+    const below400 = await h.game.handleAction(sid, 'PREDICT', { seq: seq++, choice: cur < 14 ? 'HIGH' : 'LOW' });
+    assert.equal(below400.body.outcome, 'WIN');
+    assert.equal(below400.body.session.effects.jokerProbPercent, 0);
+    assert.equal(below400.body.session.effects.jokerArmed, false);
+  }
+
+  // 1b) Exactly 400 -> armed: first draw +2%, second +4%
+  await h.db.prepare('UPDATE sessions SET vault = 400 WHERE id = ?').bind(sid).run();
+  assert.equal((await h.game.syncSession(sid)).body.session.effects.jokerArmed, true);
+  for (const pct of [2, 4]) {
+    h.setJoker([0.99]);
+    const cur = (await h.game.syncSession(sid)).body.session.currentCard.rank;
+    h.setCards([rFloat(8), 0.1]);
+    const at400 = await h.game.handleAction(sid, 'PREDICT', { seq: seq++, choice: cur < 14 ? 'HIGH' : 'LOW' });
+    assert.notEqual(at400.body.outcome, 'JOKER');
+    assert.equal(at400.body.session.effects.jokerProbPercent, pct);
+  }
+  // reset accumulated probability for the cap check below
+  const st = await h.db.prepare('SELECT state_json FROM sessions WHERE id = ?').bind(sid).first();
+  const parsed = JSON.parse(st.state_json);
+  parsed.jokerProb = 0;
+  await h.db.prepare('UPDATE sessions SET state_json = ? WHERE id = ?').bind(JSON.stringify(parsed), sid).run();
 
   // 2) Raise vault to 2500 -> pre-trigger accumulates +2% per draw and caps at 20% (10+ draws)
   await h.db.prepare('UPDATE sessions SET vault = 2500 WHERE id = ?').bind(sid).run();
-  let seq = 2;
   for (let step = 1; step <= 12; step++) {
     h.setJoker([0.99]); // no trigger
     const cur = (await h.game.syncSession(sid)).body.session.currentCard.rank;
@@ -488,17 +510,17 @@ test('Joker Trap latest rules: 0% below 200, +2% up to 20% cap, 0% if vault drop
     assert.equal(res.body.session.effects.jokerProbPercent, expectedPct);
   }
 
-  // 3) If vault temporarily drops < 200 before 1st trigger, displayed & effective Joker prob is 0%!
-  await h.db.prepare('UPDATE sessions SET vault = 150 WHERE id = ?').bind(sid).run();
+  // 3) If vault temporarily drops < 400 (e.g. 399 after a -5% failure) before 1st trigger, prob is 0%!
+  await h.db.prepare('UPDATE sessions SET vault = 399 WHERE id = ?').bind(sid).run();
   assert.equal((await h.game.syncSession(sid)).body.session.effects.jokerProbPercent, 0);
   h.setJoker([0.0]); // would trigger if > 0%
   h.setCards([rFloat(10), 0.1]);
   const dipped = await h.game.handleAction(sid, 'PREDICT', { seq: seq++, choice: 'HIGH' });
   assert.equal(dipped.body.outcome, 'WIN');
 
-  // 4) Restore vault to 2555, arm Gold Chip & Black Dice, then trigger Joker!
-  //    Verify: vault = Math.floor(2555 * 0.1) = 255 (>= 200!), POT & streak preserved, Gold Chip & Black Dice preserved!
-  await h.db.prepare('UPDATE sessions SET vault = 2555, tickets = 100 WHERE id = ?').bind(sid).run();
+  // 4) Restore vault to 4555, arm Gold Chip & Black Dice, then trigger Joker!
+  //    Verify: vault = Math.floor(4555 * 0.1) = 455 (>= 400!), POT & streak preserved, Gold Chip & Black Dice preserved!
+  await h.db.prepare('UPDATE sessions SET vault = 4555, tickets = 100 WHERE id = ?').bind(sid).run();
   await h.game.handleAction(sid, 'STORE_ENTER', { seq: seq++ });
   await h.game.handleAction(sid, 'STORE_BUY', { seq: seq++, itemId: 'gold_chip' });
   await h.game.handleAction(sid, 'STORE_BUY', { seq: seq++, itemId: 'black_dice' });
@@ -515,14 +537,14 @@ test('Joker Trap latest rules: 0% below 200, +2% up to 20% cap, 0% if vault drop
   h.setCards([rFloat(7), 0.2]);
   const trig = await h.game.handleAction(sid, 'PREDICT', { seq: seq++, choice: 'LOW' });
   assert.equal(trig.body.outcome, 'JOKER');
-  assert.equal(trig.body.session.vault, 255); // Math.floor(2555 * 0.1) = 255
+  assert.equal(trig.body.session.vault, 455); // Math.floor(4555 * 0.1) = 455
   assert.equal(trig.body.session.pot, potBefore); // POT preserved!
   assert.equal(trig.body.session.streak, streakBefore); // streak preserved!
   assert.equal(trig.body.session.effects.goldChipActive, true); // Gold Chip preserved without -50% wipe!
   assert.equal(trig.body.session.timer.cutscenePaused, true);
   await h.game.handleAction(sid, 'CUTSCENE_END', { seq: seq++ });
 
-  // 5) Post-trigger rule: vault = 255 (>= 200) -> fixed 2% (does NOT accumulate to 4% on subsequent draws!)
+  // 5) Post-trigger rule: vault = 455 (>= 400) -> fixed 2% (does NOT accumulate to 4% on subsequent draws!)
   assert.equal((await h.game.syncSession(sid)).body.session.effects.jokerProbPercent, 2);
   h.setJoker([0.03]); // 0.03 > 0.02 (would trigger if prob had risen to 4%, must NOT trigger at fixed 2%!)
   h.setCards([rFloat(11), 0.1]);
@@ -530,13 +552,20 @@ test('Joker Trap latest rules: 0% below 200, +2% up to 20% cap, 0% if vault drop
   assert.notEqual(post1.body.outcome, 'JOKER');
   assert.equal(post1.body.session.effects.jokerProbPercent, 2); // still fixed 2%!
 
-  // And if post-trigger vault drops < 200 -> 0%!
-  await h.db.prepare('UPDATE sessions SET vault = 199 WHERE id = ?').bind(sid).run();
-  assert.equal((await h.game.syncSession(sid)).body.session.effects.jokerProbPercent, 0);
-  h.setJoker([0.0]);
-  h.setCards([rFloat(5), 0.1]);
-  const postBelow200 = await h.game.handleAction(sid, 'PREDICT', { seq: seq++, choice: 'LOW' });
-  assert.notEqual(postBelow200.body.outcome, 'JOKER');
+  // And if post-trigger vault drops into 200..399 -> 0%!
+  for (const v of [399, 200]) {
+    await h.db.prepare('UPDATE sessions SET vault = ? WHERE id = ?').bind(v, sid).run();
+    assert.equal((await h.game.syncSession(sid)).body.session.effects.jokerProbPercent, 0);
+    h.setJoker([0.0]);
+    const cur = (await h.game.syncSession(sid)).body.session.currentCard.rank;
+    h.setCards([rFloat(8), 0.1]);
+    const postBelow400 = await h.game.handleAction(sid, 'PREDICT', { seq: seq++, choice: cur > 2 ? 'LOW' : 'HIGH' });
+    assert.notEqual(postBelow400.body.outcome, 'JOKER');
+  }
+
+  // Back to >= 400 after the trigger -> fixed 2% again (not re-accumulating)
+  await h.db.prepare('UPDATE sessions SET vault = 400 WHERE id = ?').bind(sid).run();
+  assert.equal((await h.game.syncSession(sid)).body.session.effects.jokerProbPercent, 2);
 
   h.db.close();
 });
