@@ -15,7 +15,8 @@ CODRISM 동아리 부스 **GROUND**용 모바일 세로 전용 탑뷰 3D 카지�
 
 - `migrations/0001_init.sql` — D1 / SQLite 스키마 (`entries`, `sessions`, `moves`, `payouts`, `allowances`, `blocked_attempts`, `admin_log`, `settings`)
 - `migrations/0002_moves_unique.sql` — `moves(session_id, seq)` UNIQUE 인덱스 (같은 요청이 두 번 와도 카드 기록 1행). 기존 중복 행은 먼저 정리됨
-- `migrations/0003_entries_one_waiting.sql` — 학번당 WAITING 입장 1개만 허용하는 부분 UNIQUE 인덱스 (동시 입장 경합 방지). 기존 중복 WAITING은 최신 1개만 남기고 EXPIRED 처리됨. 대기 중인 학번을 다른 이름으로 입장하면 409 `ENTRY_IN_USE`, 관리자 [대기 해제]로 풀 수 있음
+- `migrations/0003_entries_one_waiting.sql` — 학번당 WAITING 입장 1개만 허용하는 부분 UNIQUE 인덱스 (동시 입장 경합 방지). 기존 중복 WAITING은 최신 1개만 남기고 EXPIRED 처리됨. 이미 입장한 학번을 다른 기기에서 입장하면 이름이 같아도 409 `ENTRY_IN_USE`, 관리자 [대기 해제]로만 풀 수 있음
+- `migrations/0004_device_binding.sql` — 기기 바인딩(R3-01): 입장 시 서버가 기기 토큰을 발급하고 해시만 `entries.device_hash`/`sessions.device_hash`에 저장. 같은 입장 재사용과 진행 중 게임 이어하기는 그 토큰을 가진 기기만 가능(Q-05). `blocked_attempts`에 `entry_id`, `holder_display_name`, `holder_created_at`을 남겨 [대기 해제]가 그 입장 하나만 풀고 관리자 화면에 현재 입장자를 보여 줌. 로컬 `applyMigrations`는 `_local_migrations` 표로 파일별 1회만 적용(배포는 `wrangler d1 migrations apply`)
 
 ### 동시성 규칙 (2라운드B)
 - 모든 게임 동작은 `sessions.last_seq` 기준 CAS(조건부 UPDATE)로 저장돼요. 같은 seq 재전송은 dedupe, 다른 요청이 먼저 저장되면 `409 CONFLICT`(최신 세션 포함)로 응답하고, 기록(`moves`)은 저장이 성공한 뒤에만 남겨요.

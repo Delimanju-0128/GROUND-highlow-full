@@ -199,17 +199,24 @@ async function loadOpsTab() {
     const REASON_LABELS = {
       ALREADY_PLAYED: '본게임 재도전 시도',
       MAIN_IN_PROGRESS: '⚠️ 본게임 진행 중인 학번으로 다른 기기 입장 시도',
-      DUPLICATE_ENTRY: '⚠️ 대기 중인 학번을 다른 이름으로 입장 시도 (기존 대기 유지)',
+      DUPLICATE_ENTRY: '⚠️ 이미 입장한 학번을 다른 기기에서 입장 시도 (기존 입장 유지)',
     };
     for (const b of blocked) {
       const row = document.createElement('div');
       row.className = 'item-row';
       const canAllow = !b.reason || b.reason === 'ALREADY_PLAYED';
       const canRelease = b.reason === 'DUPLICATE_ENTRY';
+      // R3-03: for a held entry show WHO holds it (name + entry time) next to who is asking, so staff can
+      // check the guest in front of them before releasing someone else's entry.
+      const holderHtml =
+        canRelease && b.holder_display_name
+          ? `<div class="row-meta holder-line">현재 입장: <strong>${escapeHtml(b.holder_display_name)}</strong> · 입장 ${fmtTime(b.holder_created_at)}</div>`
+          : '';
       row.innerHTML = `
         <div class="row-main">
-          <div class="row-title">${escapeHtml(b.display_name)}</div>
+          <div class="row-title">${canRelease ? '요청: ' : ''}${escapeHtml(b.display_name)}</div>
           <div class="row-meta">학번 ${escapeHtml(b.student_id)} · ${fmtTime(b.created_at)}</div>
+          ${holderHtml}
           <div class="row-meta">${escapeHtml(REASON_LABELS[b.reason] || b.reason || '')}</div>
         </div>
         <div class="row-actions">
@@ -219,16 +226,18 @@ async function loadOpsTab() {
       `;
       row.querySelectorAll('button').forEach((btn) => {
         btn.addEventListener('click', async () => {
+          const act = btn.dataset.act;
+          if (act === 'release') {
+            openReleaseConfirmModal(b, row);
+            return;
+          }
           // Disable every button in the row at once so a double tap can't send two requests.
           row.querySelectorAll('button').forEach((x) => (x.disabled = true));
-          const act = btn.dataset.act;
-          const url =
-            act === 'release'
-              ? `/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/release`
-              : canAllow
-                ? `/api/admin/blocked/${encodeURIComponent(b.student_id)}/allow`
-                : `/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/dismiss`;
-          await api(url, { method: 'POST' });
+          const url = canAllow
+            ? `/api/admin/blocked/${encodeURIComponent(b.student_id)}/allow`
+            : `/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/dismiss`;
+          const { data } = await api(url, { method: 'POST' });
+          showOpsNotice(data);
           loadOpsTab();
         });
       });
@@ -320,6 +329,51 @@ async function loadOpsTab() {
       )
       .join('');
   }
+}
+
+// Shows the server's answer to a staff action (e.g. NOT_NEEDED, NOTHING_TO_RELEASE) instead of dropping it.
+function showOpsNotice(data) {
+  const el = $('ops-notice');
+  if (!el) return;
+  if (!data || data.ok) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = data.message || '처리하지 못했어요. 새로고침해 주세요.';
+  el.classList.remove('hidden');
+  clearTimeout(state.opsNoticeTimer);
+  state.opsNoticeTimer = setTimeout(() => el.classList.add('hidden'), 8000);
+}
+
+// R3-03: releasing someone's held entry is a deliberate two-step action that names the current holder.
+function openReleaseConfirmModal(b, row) {
+  const holder = b.holder_display_name || '(기록 없음)';
+  openModal(
+    '대기 해제 확인',
+    `
+      <p style="margin-top:0">현재 입장: <strong>${escapeHtml(holder)}</strong>${b.holder_created_at ? ` (입장 ${fmtTime(b.holder_created_at)})` : ''}</p>
+      <p>요청: <strong>${escapeHtml(b.display_name)}</strong> (${fmtTime(b.created_at)})</p>
+      <p class="release-warn">앞에 있는 학생이 <strong>${escapeHtml(holder)}</strong> 본인이 맞는지 확인했나요? 해제하면 그 입장은 바로 끝나요.</p>
+      <div id="release-err" class="error-banner hidden" style="margin-top:8px"></div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button id="btn-release-confirm" class="btn-danger" type="button">본인 확인함 · 대기 해제</button>
+      </div>
+    `
+  );
+  const btn = $('btn-release-confirm');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    row.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    const { data } = await api(`/api/admin/blocked-attempts/${encodeURIComponent(b.id)}/release`, { method: 'POST' });
+    if (!data.ok) {
+      $('release-err').textContent = data.message || '해제하지 못했어요.';
+      $('release-err').classList.remove('hidden');
+      loadOpsTab();
+      return;
+    }
+    closeModal();
+    loadOpsTab();
+  });
 }
 
 function openCancelPayoutModal(payout) {

@@ -513,8 +513,11 @@ export function createAdminService(db, env, deps = {}) {
       return { status: 200, body: { ok: true } };
     },
 
-    // N-01 companion: a guest who really changed phones gets their held WAITING entry released by staff,
-    // then can enter again. Only WAITING entries are released (never a running practice/main game).
+    // N-01 / R3-03~05: a guest who really changed phones gets their held WAITING entry released by staff,
+    // then can enter again. The alert remembers exactly which entry was held (entry_id), so:
+    //  - only THAT entry is ever released, never a later, unrelated entry of the same student id (R3-04)
+    //  - an entry that is mid-practice is not released and the alert stays open (409, R3-05)
+    //  - an entry that already ended just closes the stale alert (409 ALREADY_GONE)
     async releaseWaitingEntry(attemptId) {
       const nowMs = now();
       const id = Number(attemptId);
@@ -525,25 +528,63 @@ export function createAdminService(db, env, deps = {}) {
       if (!attempt || attempt.reason !== 'DUPLICATE_ENTRY') {
         return { status: 400, body: { ok: false, message: '대기 중복 기록에서만 대기 해제를 할 수 있어요.' } };
       }
-      const res = await db
+      if (attempt.resolved) {
+        return { status: 409, body: { ok: false, code: 'ALREADY_RESOLVED', message: '이미 처리된 기록이에요.' } };
+      }
+      const entry = attempt.entry_id
+        ? await db.prepare('SELECT id, status, expires_at FROM entries WHERE id = ?').bind(attempt.entry_id).first()
+        : null;
+      const liveWaiting = entry && entry.status === 'WAITING' && entry.expires_at >= nowMs;
+      if (entry && entry.status === 'IN_PRACTICE') {
+        return {
+          status: 409,
+          body: {
+            ok: false,
+            code: 'NOTHING_TO_RELEASE',
+            message: '대기 중인 학생이 지금 연습 중이라 해제할 수 없어요. 연습이 끝난 뒤 다시 눌러 주세요.',
+          },
+        };
+      }
+      // Claim the alert first so two staff taps can't both act.
+      const claim = await db
         .prepare(`UPDATE blocked_attempts SET resolved = 1, resolved_at = ? WHERE id = ? AND resolved = 0`)
         .bind(nowMs, id)
         .run();
-      if ((res.meta?.changes ?? 0) === 0) {
-        return { status: 409, body: { ok: false, message: '이미 처리된 기록이에요.' } };
+      if ((claim.meta?.changes ?? 0) === 0) {
+        return { status: 409, body: { ok: false, code: 'ALREADY_RESOLVED', message: '이미 처리된 기록이에요.' } };
+      }
+      if (!liveWaiting) {
+        // Old alert (pre-0004 rows have no entry_id) or the held entry already ended: nothing to release.
+        await recordAdminLog(db, 'RELEASE_WAITING_ENTRY', attempt.student_id, { attempt_id: id, released: 0, gone: true }, nowMs);
+        return {
+          status: 409,
+          body: { ok: false, code: 'ALREADY_GONE', message: '그 대기는 이미 끝났어요. 경고만 닫았어요.' },
+        };
       }
       const released = await db
-        .prepare(`UPDATE entries SET status = 'EXPIRED', updated_at = ? WHERE student_id = ? AND status = 'WAITING'`)
-        .bind(nowMs, attempt.student_id)
+        .prepare(`UPDATE entries SET status = 'EXPIRED', updated_at = ? WHERE id = ? AND status = 'WAITING'`)
+        .bind(nowMs, attempt.entry_id)
         .run();
+      if ((released.meta?.changes ?? 0) === 0) {
+        // The holder started a game between our read and the update: keep the alert open.
+        await db.prepare('UPDATE blocked_attempts SET resolved = 0, resolved_at = NULL WHERE id = ?').bind(id).run();
+        return {
+          status: 409,
+          body: {
+            ok: false,
+            code: 'NOTHING_TO_RELEASE',
+            message: '대기 중인 학생이 방금 게임을 시작해서 해제하지 않았어요.',
+          },
+        };
+      }
       await recordAdminLog(
         db,
         'RELEASE_WAITING_ENTRY',
         attempt.student_id,
-        { attempt_id: id, released: released.meta?.changes ?? 0 },
+        { attempt_id: id, entry_id: attempt.entry_id, holder: attempt.holder_display_name, requester: attempt.display_name, released: 1 },
         nowMs
       );
-      return { status: 200, body: { ok: true, released: released.meta?.changes ?? 0 } };
+      return { status: 200, body: { ok: true, released: 1 } };
     },
 
     async allowExtraPlay(studentId) {
@@ -572,6 +613,18 @@ export function createAdminService(db, env, deps = {}) {
         .run();
       if ((grant.meta?.changes ?? 0) === 0) {
         const current = await db.prepare('SELECT * FROM allowances WHERE student_id = ?').bind(studentId).first();
+        if ((current?.main_plays_used || 0) < 1) {
+          // R3-07: never played yet, so there is nothing to allow (not "already allowed").
+          return {
+            status: 409,
+            body: {
+              ok: false,
+              code: 'NOT_NEEDED',
+              message: '아직 본게임 기회가 남아 있어요. 허용할 필요가 없어요.',
+              allowance: current,
+            },
+          };
+        }
         return {
           status: 409,
           body: {

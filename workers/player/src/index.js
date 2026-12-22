@@ -18,6 +18,9 @@ export function createPlayerWorker(deps = {}) {
 
       if (pathname.startsWith('/api/')) {
         const service = createGameService(env.DB, deps);
+        // Server-issued device token (R3-01): sent by the phone on every request that can re-use an entry,
+        // start a game or resume one.
+        const deviceToken = request.headers.get('x-device-token') || undefined;
 
         if (method === 'GET' && pathname === '/api/health') {
           return jsonResponse({ ok: true, worker: 'ground-highlow' });
@@ -30,26 +33,26 @@ export function createPlayerWorker(deps = {}) {
 
         if (method === 'POST' && pathname === '/api/entry') {
           const body = await parseJsonBody(request);
-          const res = await service.createEntry(body);
+          const res = await service.createEntry({ ...(body || {}), deviceToken: deviceToken || body?.deviceToken });
           return jsonResponse(res.body, res.status);
         }
 
         if (method === 'GET' && pathname === '/api/resume') {
           const entryId = url.searchParams.get('entryId') || undefined;
           const sessionId = url.searchParams.get('sessionId') || undefined;
-          const res = await service.resume({ entryId, sessionId });
+          const res = await service.resume({ entryId, sessionId, deviceToken });
           return jsonResponse(res.body, res.status);
         }
 
         const startPracticeMatch = pathname.match(/^\/api\/entries\/([^/]+)\/start-practice$/);
         if (method === 'POST' && startPracticeMatch) {
-          const res = await service.startSession(decodeURIComponent(startPracticeMatch[1]), 'PRACTICE');
+          const res = await service.startSession(decodeURIComponent(startPracticeMatch[1]), 'PRACTICE', { deviceToken });
           return jsonResponse(res.body, res.status);
         }
 
         const startMainMatch = pathname.match(/^\/api\/entries\/([^/]+)\/start-main$/);
         if (method === 'POST' && startMainMatch) {
-          const res = await service.startSession(decodeURIComponent(startMainMatch[1]), 'MAIN');
+          const res = await service.startSession(decodeURIComponent(startMainMatch[1]), 'MAIN', { deviceToken });
           return jsonResponse(res.body, res.status);
         }
 

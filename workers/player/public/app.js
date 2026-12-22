@@ -91,6 +91,27 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+// Server-issued device token (R3-01): kept apart from the entry/session ref so it survives clearLocalRef().
+// It proves "this is the phone that entered / started the game"; the server never re-uses an entry or resumes
+// a running game for a phone without it.
+const DEVICE_TOKEN_KEY = 'ghl_device_token';
+function loadDeviceToken() {
+  try {
+    const t = localStorage.getItem(DEVICE_TOKEN_KEY);
+    return t && /^[a-f0-9]{32}$/.test(t) ? t : null;
+  } catch {
+    return null;
+  }
+}
+function saveDeviceToken(token) {
+  if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return;
+  try {
+    localStorage.setItem(DEVICE_TOKEN_KEY, token);
+  } catch {
+    // ignore
+  }
+}
+
 function saveLocalRef() {
   try {
     const payload = {
@@ -129,9 +150,14 @@ async function api(path, options = {}) {
   }, 1500);
 
   try {
+    const deviceToken = loadDeviceToken();
     const res = await fetch(path, {
-      headers: { 'content-type': 'application/json', ...(options.headers || {}) },
       ...options,
+      headers: {
+        'content-type': 'application/json',
+        ...(deviceToken ? { 'x-device-token': deviceToken } : {}),
+        ...(options.headers || {}),
+      },
     });
     const data = await res.json().catch(() => ({ ok: false, message: '서버 응답 오류' }));
     return { status: res.status, data };
@@ -344,8 +370,8 @@ async function submitEntryForm(e) {
         onClick: async () => {
           const { data } = await api('/api/entry', {
             method: 'POST',
-            // currentEntryId: this phone's own still-valid entry, so re-submitting the form on the
-            // same device returns the same entry instead of being refused as ENTRY_IN_USE.
+            // Same phone = the x-device-token header (sent by api()) or this phone's own entry id: re-submitting
+            // the form here returns the same entry. Any other phone, even with the same name, gets ENTRY_IN_USE.
             body: JSON.stringify({
               grade,
               classNo,
@@ -366,6 +392,14 @@ async function submitEntryForm(e) {
             return;
           }
           appState.lastEntryCode = entryCode;
+          saveDeviceToken(data.deviceToken);
+          if (data.state === 'GAME' && data.session) {
+            // Same phone re-submitted mid-game (R3-06): straight back to that running game.
+            appState.entry = null;
+            enterGameScreen(data.session, false);
+            saveLocalRef();
+            return;
+          }
           appState.entry = data.entry;
           appState.session = null;
           saveLocalRef();
@@ -1460,7 +1494,8 @@ async function boot() {
         renderWaitingScreen();
         return;
       }
-      if (data.state === 'EXPIRED') {
+      if (data.state === 'EXPIRED' || data.state === 'IN_PROGRESS_ELSEWHERE') {
+        // IN_PROGRESS_ELSEWHERE: the game is running on the phone that started it; nothing to show here.
         clearLocalRef();
         showScreen('screen-entry');
         showEntryError(data.message);

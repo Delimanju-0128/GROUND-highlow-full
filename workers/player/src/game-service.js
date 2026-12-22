@@ -21,6 +21,29 @@ import {
 } from '../../../shared/rules.js';
 import { ensureAllowanceRow, loadSettings } from '../../../shared/db-helpers.js';
 
+// ---- Device binding (R3-01 / Q-05) ----
+// createEntry issues a random device token to the phone; only its SHA-256 is stored (entries/sessions.device_hash).
+// Knowing a classmate's student id + name is NOT enough: a live entry is re-used, and a running game resumed,
+// only by the phone holding that token (or, for a waiting entry, the phone holding its own secret entry id).
+const DEVICE_TOKEN_RE = /^[a-f0-9]{32}$/;
+const IN_USE_MESSAGE = '이 학번은 다른 기기에서 이미 입장했어요. 본인이 맞다면 담당자에게 문의하세요';
+const ELSEWHERE_MESSAGE = '이 게임은 처음 시작한 기기에서만 이어서 할 수 있어요. 담당자에게 문의하세요';
+
+function cleanDeviceToken(token) {
+  return typeof token === 'string' && DEVICE_TOKEN_RE.test(token) ? token : null;
+}
+
+function newDeviceToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function hashDeviceToken(token) {
+  const clean = cleanDeviceToken(token);
+  if (!clean) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ghl-device:${clean}`));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function createInitialSessionState(nowMs, mode) {
   return {
     clock: {
@@ -576,28 +599,55 @@ export function createGameService(db, deps = {}) {
       .first();
   }
 
-  async function reuseOrRefuseEntry(existing, { input, name, displayName, allowance, allowedPlays, nowMs }) {
-    const sameDevice = typeof input?.currentEntryId === 'string' && input.currentEntryId === existing.id;
-    if (sameDevice || existing.name === name) {
+  // Same device = the phone that created this entry: it presents the device token issued with it, or its own
+  // secret entry id (never sent to anyone else). The same student id + name from ANOTHER phone is refused
+  // (R3-01): names are not secret at a school booth. Staff can release the held entry from the admin page.
+  async function reuseOrRefuseEntry(existing, { input, deviceHash, deviceToken, displayName, allowance, allowedPlays, nowMs }) {
+    const byToken = Boolean(deviceHash && existing.device_hash && deviceHash === existing.device_hash);
+    const byEntryId = typeof input?.currentEntryId === 'string' && input.currentEntryId === existing.id;
+    if (byToken || byEntryId) {
+      // R3-06: the same phone re-submitting the form mid-practice goes back to that practice game,
+      // not to a waiting room whose buttons would all fail with ENTRY_NOT_WAITING.
+      if (existing.status === 'IN_PRACTICE' && existing.active_session_id) {
+        const loaded = await loadSessionAndAdvance(existing.active_session_id, nowMs);
+        if (loaded && loaded.session.status !== 'FINISHED') {
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              state: 'GAME',
+              reused: true,
+              entryId: existing.id,
+              session: serializeSessionForClient(loaded.session, loaded.state, nowMs),
+              ...(byToken ? { deviceToken } : {}),
+            },
+          };
+        }
+        existing = (await db.prepare('SELECT * FROM entries WHERE id = ?').bind(existing.id).first()) || existing;
+      }
       return {
         status: 200,
-        body: { ok: true, state: 'WAITING', reused: true, entry: entryPayload(existing, allowance, allowedPlays) },
+        body: {
+          ok: true,
+          state: 'WAITING',
+          reused: true,
+          entry: entryPayload(existing, allowance, allowedPlays),
+          ...(byToken ? { deviceToken } : {}),
+        },
       };
     }
+    // Remember WHICH entry is held and by whom (R3-03 / R3-04); the reply itself leaks none of it.
     await db
       .prepare(
-        `INSERT INTO blocked_attempts (student_id, display_name, reason, resolved, created_at)
-         VALUES (?, ?, 'DUPLICATE_ENTRY', 0, ?)`
+        `INSERT INTO blocked_attempts
+           (student_id, display_name, reason, resolved, created_at, entry_id, holder_display_name, holder_created_at)
+         VALUES (?, ?, 'DUPLICATE_ENTRY', 0, ?, ?, ?, ?)`
       )
-      .bind(existing.student_id, displayName, nowMs)
+      .bind(existing.student_id, displayName, nowMs, existing.id, existing.display_name, existing.created_at)
       .run();
     return {
       status: 409,
-      body: {
-        ok: false,
-        code: 'ENTRY_IN_USE',
-        message: '이 학번은 이미 대기 중이에요. 본인이 맞다면 담당자에게 문의하세요',
-      },
+      body: { ok: false, code: 'ENTRY_IN_USE', message: IN_USE_MESSAGE },
     };
   }
 
@@ -657,6 +707,8 @@ export function createGameService(db, deps = {}) {
 
       const { grade, classNo, studentNo, name, studentId, displayName } = validation;
       const allowance = await ensureAllowanceRow(db, studentId, nowMs);
+      const presentedToken = cleanDeviceToken(input?.deviceToken);
+      const presentedHash = await hashDeviceToken(presentedToken);
 
       // A live MAIN game for this student id must NEVER be handed to another device by re-typing the id.
       // The original device resumes via its own localStorage sessionId + /api/resume.
@@ -669,6 +721,20 @@ export function createGameService(db, deps = {}) {
       if (activeMain) {
         // Advance the clock first: a stalled game that already ran out is finalized (then normal rules apply).
         const loaded = await loadSessionAndAdvance(activeMain.id, nowMs);
+        if (loaded && loaded.session.status !== 'FINISHED' && loaded.session.device_hash && loaded.session.device_hash === presentedHash) {
+          // The phone that started this MAIN re-submitted the form: back to its own game, nothing new.
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              state: 'GAME',
+              reused: true,
+              entryId: loaded.session.entry_id,
+              session: serializeSessionForClient(loaded.session, loaded.state, nowMs),
+              deviceToken: presentedToken,
+            },
+          };
+        }
         if (loaded && loaded.session.status !== 'FINISHED') {
           await db
             .prepare(
@@ -710,14 +776,18 @@ export function createGameService(db, deps = {}) {
         };
       }
 
-      // One live entry per student id (N-01 / N-03).
-      // A still-valid WAITING (or IN_PRACTICE) entry is NEVER expired by someone re-typing the id:
-      //  - same device (sends its own currentEntryId) or same student id + same name -> the SAME entry back
-      //  - a different name -> 409 ENTRY_IN_USE, recorded for staff (they can release it from the admin)
+      // One live entry per student id (N-01 / N-03 / R3-01).
+      // A still-valid WAITING (or IN_PRACTICE) entry is NEVER expired or handed over by someone re-typing the id:
+      //  - the same phone (device token or its own entry id) -> the SAME entry back
+      //  - any other phone, even with the same name -> 409 ENTRY_IN_USE, recorded for staff ([대기 해제])
+      const reuseCtx = { input, deviceHash: presentedHash, deviceToken: presentedToken, displayName, allowance, allowedPlays, nowMs };
       const existing = await findLiveEntry(studentId, nowMs);
       if (existing) {
-        return reuseOrRefuseEntry(existing, { input, name, displayName, allowance, allowedPlays, nowMs });
+        return reuseOrRefuseEntry(existing, reuseCtx);
       }
+      // A phone that already holds a token keeps it; a new phone gets a fresh server-issued one.
+      const deviceToken = presentedToken || newDeviceToken();
+      const deviceHash = presentedHash || (await hashDeviceToken(deviceToken));
 
       const expiryMinutes = Math.max(1, Number(settings.entry_expiry_minutes) || 30);
       const expiresAt = nowMs + expiryMinutes * 60 * 1000;
@@ -728,30 +798,43 @@ export function createGameService(db, deps = {}) {
           .prepare(
             `INSERT INTO entries (
               id, student_id, grade, class_no, student_no, name, display_name,
-              status, active_session_id, created_at, expires_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'WAITING', NULL, ?, ?, ?)`
+              status, active_session_id, created_at, expires_at, updated_at, device_hash
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'WAITING', NULL, ?, ?, ?, ?)`
           )
-          .bind(entryId, studentId, grade, classNo, studentNo, name, displayName, nowMs, expiresAt, nowMs)
+          .bind(entryId, studentId, grade, classNo, studentNo, name, displayName, nowMs, expiresAt, nowMs, deviceHash)
           .run();
       } catch (err) {
         // Lost a race against a parallel entry for the same id (partial UNIQUE index, migration 0003).
         const winner = await findLiveEntry(studentId, nowMs);
         if (winner) {
-          return reuseOrRefuseEntry(winner, { input, name, displayName, allowance, allowedPlays, nowMs });
+          return reuseOrRefuseEntry(winner, reuseCtx);
         }
         throw err;
       }
 
       const row = await db.prepare('SELECT * FROM entries WHERE id = ?').bind(entryId).first();
-      return { status: 200, body: { ok: true, state: 'WAITING', entry: entryPayload(row, allowance, allowedPlays) } };
+      return {
+        status: 200,
+        body: { ok: true, state: 'WAITING', entry: entryPayload(row, allowance, allowedPlays), deviceToken },
+      };
     },
 
-    async resume({ entryId, sessionId }) {
+    async resume({ entryId, sessionId, deviceToken } = {}) {
       const nowMs = now();
+      const presentedHash = await hashDeviceToken(deviceToken);
+      // Q-05: an in-progress game goes back ONLY to the phone that started it.
+      const elsewhere = () => ({
+        status: 200,
+        body: { ok: true, state: 'IN_PROGRESS_ELSEWHERE', message: ELSEWHERE_MESSAGE },
+      });
 
       if (sessionId) {
         const loaded = await loadSessionAndAdvance(sessionId, nowMs);
         if (loaded) {
+          // A device-bound running game needs the matching device token, even with its session id.
+          if (loaded.session.status !== 'FINISHED' && loaded.session.device_hash && loaded.session.device_hash !== presentedHash) {
+            return elsewhere();
+          }
           const serialized = serializeSessionForClient(loaded.session, loaded.state, nowMs);
           if (loaded.session.status === 'FINISHED') {
             if (loaded.session.mode === 'MAIN') {
@@ -805,6 +888,10 @@ export function createGameService(db, deps = {}) {
               if (loaded.session.mode === 'MAIN') {
                 return { status: 200, body: { ok: true, state: 'MAIN_RESULT', session: serialized } };
               }
+            } else if (!(loaded.session.device_hash && loaded.session.device_hash === presentedHash)) {
+              // An entry id alone never hands over a running game (R3-01): the starting phone resumes with its
+              // own session id + device token; anyone else gets no session data at all.
+              return elsewhere();
             } else {
               return {
                 status: 200,
@@ -890,8 +977,9 @@ export function createGameService(db, deps = {}) {
       return { status: 200, body: { ok: true, state: 'FIRST' } };
     },
 
-    async startSession(entryId, mode) {
+    async startSession(entryId, mode, { deviceToken } = {}) {
       const nowMs = now();
+      const presentedHash = await hashDeviceToken(deviceToken);
       if (mode !== 'PRACTICE' && mode !== 'MAIN') {
         return { status: 400, body: { ok: false, code: 'INVALID_MODE', message: '잘못된 게임 모드입니다.' } };
       }
@@ -921,6 +1009,11 @@ export function createGameService(db, deps = {}) {
           status: 409,
           body: { ok: false, code: 'ENTRY_NOT_WAITING', message: '이미 진행 중이거나 완료된 입장입니다.' },
         };
+      }
+
+      // A phone presenting a DIFFERENT device token than the one this entry was issued to is refused.
+      if (presentedHash && entry.device_hash && presentedHash !== entry.device_hash) {
+        return { status: 403, body: { ok: false, code: 'DEVICE_MISMATCH', message: IN_USE_MESSAGE } };
       }
 
       await ensureAllowanceRow(db, entry.student_id, nowMs);
@@ -1037,8 +1130,8 @@ export function createGameService(db, deps = {}) {
           `INSERT INTO sessions (
             id, entry_id, student_id, display_name, mode, status, practice_index,
             started_at, ended_at, vault, pot, streak, max_streak, final_score, grade_level,
-            current_rank, current_suit, draw_count, tickets, last_seq, state_json, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, 'READY', ?, NULL, NULL, 0, ?, 0, 0, 0, 1, ?, ?, 0, 0, 0, ?, ?, ?)`
+            current_rank, current_suit, draw_count, tickets, last_seq, state_json, created_at, updated_at, device_hash
+          ) VALUES (?, ?, ?, ?, ?, 'READY', ?, NULL, NULL, 0, ?, 0, 0, 0, 1, ?, ?, 0, 0, 0, ?, ?, ?, ?)`
         )
         .bind(
           sessionId,
@@ -1052,7 +1145,9 @@ export function createGameService(db, deps = {}) {
           initialCard.suit,
           JSON.stringify(state),
           nowMs,
-          nowMs
+          nowMs,
+          // The session is bound to the phone that started it (resume needs this token).
+          presentedHash
         )
         .run();
 

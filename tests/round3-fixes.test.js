@@ -106,13 +106,15 @@ test('N-01: different name on a WAITING id -> 409 ENTRY_IN_USE, victim keeps the
   assert.deepEqual(open.map((a) => a.reason), ['DUPLICATE_ENTRY']);
 });
 
-test('N-01: same device (currentEntryId) or same name gets the SAME entry back, never a second row', async () => {
+test('N-01 (+R3-01): only the same device gets the SAME entry back; the same name elsewhere is refused', async () => {
   const h = createHarness();
   const first = await h.enter(6, '박본인');
-  const again = await h.enter(6, '박본인');
+  const again = await h.enter(6, '박본인', { deviceToken: first.body.deviceToken });
   assert.equal(again.status, 200);
   assert.equal(again.body.reused, true);
   assert.equal(again.body.entry.id, first.body.entry.id);
+  // Same id + same name, but no proof of being that phone -> refused (R3-01).
+  assert.equal((await h.enter(6, '박본인')).status, 409);
 
   // Typo-fixed name from the same phone: still the same entry (device proves ownership).
   const sameDevice = await h.enter(6, '박본닌', { currentEntryId: first.body.entry.id });
@@ -181,10 +183,10 @@ test('N-02: two parallel allow requests -> extra_plays = 1, the loser gets 409 A
 test('N-03: five parallel entries for one id leave exactly one WAITING row', async () => {
   const h = createHarness();
   const results = await Promise.all(Array.from({ length: 5 }, () => h.enter(10, '동시')));
-  assert.ok(results.every((r) => r.status === 200), 'same name -> all reuse the single entry');
-  const ids = new Set(results.map((r) => r.body.entry.id));
-  assert.equal(ids.size, 1);
-  assert.equal(await h.waitingCount(results[0].body.entry.studentId), 1);
+  const ok = results.filter((r) => r.status === 200);
+  assert.equal(ok.length, 1, 'exactly one phone gets the entry');
+  assert.ok(results.filter((r) => r.status !== 200).every((r) => r.status === 409 && r.body.code === 'ENTRY_IN_USE'));
+  assert.equal(await h.waitingCount(ok[0].body.entry.studentId), 1);
 });
 
 test('N-03: partial UNIQUE index rejects a second WAITING row at the DB level', async () => {

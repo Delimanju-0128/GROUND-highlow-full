@@ -758,3 +758,23 @@ body {
 .login-sub {
   font-size: 16px;
 }
+
+/* Round-4: who currently holds the entry (R3-03) + staff action notices */
+.holder-line {
+  color: #ffd89a;
+}
+.holder-line strong,
+.release-warn strong {
+  color: #fff3d6;
+}
+.release-warn {
+  font-size: 16px;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#ops-notice {
+  font-size: 16px;
+  margin-bottom: 10px;
+  word-break: keep-all;
+}
